@@ -47,3 +47,4 @@ Next: report still says Telegram channel, 174 x 147 x 78 mm box, dividers fitted
 - Report: new file `report/Smart Odour Monitoring Platform (21 Dec).docx` and PDF; the 23 Nov file is unchanged. Added Tables 4.7 and 4.8, Figures 1.1 and 5.5, four references, 28 tests. References were added by hand inside the Mendeley list, so a Mendeley refresh may drop them.
 - The printed box matches the 174 x 147 x 78 mm design, judged from photos (LCD window and screw spacing).
 - Next: Azira fills the yellow notes (field results, dates, prices), dividers, MQ-137, field test.
+- Website: "Can you smell it now?" now starts on a location with a working sensor (Lekiu today) instead of the first in the list. Put live with wrangler. Cloudflare Pages also builds from GitHub: a push to `main` replaces the live site, so keep `main` current.

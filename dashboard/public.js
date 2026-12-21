@@ -110,7 +110,9 @@ async function loadStatus() {
   paint();
   const rl = $('#rloc'), keep = rl.value;
   rl.innerHTML = locs.map(l => `<option value="${l.id}">${esc(l.name)}</option>`).join('');
-  if (keep) rl.value = keep;
+  // Start on a place with a working sensor, so a report can be compared with a reading.
+  const first = keep || locs.find(l => l.online && !l.test_mode)?.id;
+  if (first) rl.value = first;
   $('#foot').textContent = 'The Odour Index compares each gas sensor with its own clean-air reading. It shows relative change and is not a certified gas measurement. The glow on the map shows the reading at that sensor, not how far the smell has spread. Map positions are approximate. '
     + (settings.calibrated ? 'Levels are calibrated against smell reports from people on campus.' : 'Level thresholds are provisional until enough smell reports have been collected.');
 }
