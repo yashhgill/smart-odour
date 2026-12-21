@@ -1,6 +1,6 @@
 # Smart Odour Monitor: what is built and what works
 
-Checked 7 November 2026. "Tested" means it was actually run on the real system, not only written.
+Checked 21 December 2026. "Tested" means it was actually run on the real system, not only written.
 
 ## Fix first: sensor voltage
 
@@ -10,7 +10,7 @@ The MQ modules run at 5 V and their output can rise close to 5 V, but ESP32 inpu
 
 | Part | How it was checked |
 |---|---|
-| ESP32 firmware 2.3.1 | Running on the board. Reads 4 gas sensors, temperature and humidity |
+| ESP32 firmware 2.4.4 | Running on the board. Reads 4 gas sensors, temperature and humidity |
 | Room Wi-Fi | Board reports connected |
 | Upload to the database | Board log: `accepted: 1, rejected: 0`. Reading seen on the live database |
 | Live website | smart-odour.pages.dev answers and shows Lekiu (Satria) online, labelled as a test sensor |
@@ -25,6 +25,7 @@ The MQ modules run at 5 V and their output can rise close to 5 V, but ESP32 inpu
 | Change Wi-Fi from the admin page | 14 Nov: Scan listed 15 networks; joining a wrong network fell back to the old one with "Could not join ... Not saved." |
 | Live readings from boot | Warm-up is 1 minute; readings show at once, with no "sensor in test" wait |
 | Sample data at every location | SAMPLE- devices, 6 days each. **Remove with `select private.clear_sample();` before collecting report results** |
+| UTeM Wi-Fi (`UTeM-IOT`) | 21 Dec: the board joined it, set its clock from the database server (time servers are blocked there) and the live database accepted its readings |
 | Phone layout | Checked at 375 px: public page, admin page, map, event list and all 7 guide steps. No sideways scrolling, no clipped labels |
 
 ## Built, not yet tested for real
@@ -45,7 +46,6 @@ The MQ modules run at 5 V and their output can rise close to 5 V, but ESP32 inpu
 | Enclosure, compact version | Designed for the Bambu A1: 122 x 92 x 72 mm, passes the fit check (enclosure/compact). Measure the parts, print the lid first, then the body |
 | Haze and particle readings | Needs a PMS5003 sensor. The MQ sensors cannot measure particles |
 | Sensors at Lestari, cafeteria and other sites | More boards. The website already has their places on the map |
-| UTeM Wi-Fi | Firmware supports a plain name and password only. A login page needs UTeM IT, or a hotspot |
 
 ## To confirm
 

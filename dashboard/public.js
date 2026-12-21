@@ -102,7 +102,7 @@ async function loadStatus() {
   if (!C.DEMO && !C.BANNER) $('#demo').innerHTML = testing.length ? `<div class="demo">${esc(testing.map(l => l.name).join(', '))}: test sensor, not on campus yet. These readings are not from this location.</div>` : '';
   const realOnline = locs.some(l => l.online && !l.test_mode), testOnline = testing.some(l => l.online);
   $('#headline').textContent = !realOnline ? (testOnline ? 'SENSOR IN TEST' : 'NO SENSORS ONLINE') : !live.length && learning.length ? 'LEARNING CLEAN AIR' : worst === 2 ? 'CLOSE YOUR WINDOWS' : worst === 1 ? 'YOU MAY SMELL IT' : 'AIR IS NORMAL';
-  $('#where').textContent = !realOnline && testOnline ? 'No sensor is on campus yet.' : !live.length && learning.length ? `${learning.map(l => l.name).join(', ')}: levels start after 24 hours of learning.` : !live.length ? 'No location is reporting right now.' : worst === 0 ? `Normal at all ${live.length} reporting locations.` : `${LEVELS[worst]} odour at ${bad.join(', ')}.`;
+  $('#where').textContent = !realOnline && testOnline ? 'No sensor is on campus yet.' : !live.length && learning.length ? `${learning.map(l => l.name).join(', ')}: levels start after 24 hours of learning.` : !live.length ? 'No location is reporting right now.' : worst === 0 ? (live.length === 1 ? `Normal at ${live[0].name}.` : `Normal at all ${live.length} reporting locations.`) : `${LEVELS[worst]} odour at ${bad.join(', ')}.`;
   $('#updated').textContent = 'UPDATED ' + fmtTime(st.server_time);
   const chip = $('#dchip'); chip.textContent = live.length ? LEVELS[worst].toUpperCase() : 'NO DATA'; chip.className = 'dchip c' + (live.length ? worst : 'x');
   scale(settings);

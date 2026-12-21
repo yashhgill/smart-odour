@@ -35,7 +35,13 @@
 #include "secrets.h"
 #include "odour_index.h"
 
-#define FIRMWARE "2.4.1"
+// Optional second built-in network, set in secrets.h (for example the campus IoT Wi-Fi).
+#ifndef CAMPUS_SSID
+#define CAMPUS_SSID     WIFI_SSID
+#define CAMPUS_PASSWORD WIFI_PASSWORD
+#endif
+
+#define FIRMWARE "2.4.4"
 
 // ---- hardware
 const int MQ_PINS[odour::SENSORS] = {32, 33, 34, 35};
@@ -91,6 +97,47 @@ float readVolts(int pin) {
 }
 
 bool clockReady() { return time(nullptr) > 1735689600; }  // after 1 Jan 2025
+bool saveBaseline = false;    // store the clean-air reference right after the next sample
+
+// Some networks (UTeM-IOT) block internet time servers, so the clock can also come from the
+// Date line in the database server's reply, for example "Mon, 21 Dec 2026 04:29:03 GMT".
+void clockFromServer(const String& date) {
+  struct tm g = {};
+  if (!strptime(date.c_str(), "%a, %d %b %Y %H:%M:%S", &g)) return;
+  time_t t = mktime(&g);                                 // the board runs on UTC
+  if (t < 1735689600 || labs((long)(t - time(nullptr))) <= 3) return;
+  struct timeval tv = { t, 0 };
+  settimeofday(&tv, nullptr);
+  Serial.println("CLOCK set from server");
+}
+void keepClock() {
+  static unsigned long tTry = 0;
+  if (clockReady() || WiFi.status() != WL_CONNECTED || millis() - tTry < 10000UL) return;
+  tTry = millis();
+  WiFiClientSecure tls; tls.setInsecure();
+  HTTPClient http;
+  http.setTimeout(8000);
+  const char* want[] = { "Date" };
+  http.begin(tls, String("https://") + SUPABASE_HOST + "/rest/v1/");
+  http.collectHeaders(want, 1);
+  int code = http.GET();                                 // any reply carries the time, even a refusal
+  if (code > 0) clockFromServer(http.header("Date"));
+  else Serial.printf("CLOCK server not reached (%d)\n", code);
+  http.end();
+}
+
+// The LCD sits on long jumpers in the lid; a power dip can leave it showing junk.
+// Re-initialising it every few minutes clears that without a reset.
+const unsigned long LCD_REINIT_MS = 180000UL;
+unsigned long tLcdInit = 0;
+void lcdStart() {
+  Wire.begin(21, 22);
+  Wire.setClock(50000);
+  lcd.init();
+  lcd.backlight();
+  lcd.clear();
+}
+void fanOn() { digitalWrite(FAN_RELAY_PIN, RELAY_ACTIVE_LOW ? LOW : HIGH); }
 
 void lcdLine(int row, const String& s) {
   lcd.setCursor(0, row);
@@ -168,6 +215,14 @@ void readUsbCommands() {
       struct timeval tv = { (time_t)line.substring(1).toInt(), 0 };
       if (tv.tv_sec > 1735689600) { settimeofday(&tv, nullptr); Serial.println("CLOCK set from USB"); }
     }
+    // Take the air right now as clean, without the 24 hours of learning. Use it in fresh air,
+    // after the MQ sensors have been on for a while.
+    if (line.startsWith("BASELINE")) {
+      for (int i = 0; i < odour::SENSORS; i++) baseline[i] = 0;
+      learnedSeconds = LEARNING_S;
+      saveBaseline = true;
+      Serial.println("BASELINE set from the next sample");
+    }
   }
 }
 
@@ -201,11 +256,12 @@ void loadNets() {
 void saveNets() { String out; serializeJson(savedNets, out); store.putString("nets", out); }
 String passwordFor(const String& ssid) {
   if (ssid == WIFI_SSID) return WIFI_PASSWORD;
+  if (ssid == CAMPUS_SSID) return CAMPUS_PASSWORD;
   for (JsonObject n : savedNets.as<JsonArray>()) if (ssid == n["s"].as<const char*>()) return n["p"].as<String>();
   return String();
 }
 bool isKnown(const String& ssid) {
-  if (ssid == WIFI_SSID) return true;
+  if (ssid == WIFI_SSID || ssid == CAMPUS_SSID) return true;
   for (JsonObject n : savedNets.as<JsonArray>()) if (ssid == n["s"].as<const char*>()) return true;
   return false;
 }
@@ -229,6 +285,8 @@ void keepWifi() {
   // Join the strongest known network in range. Take turns among them, so one with a wrong
   // password cannot block the others.
   static int turn = 0;
+  WiFi.disconnect();            // a scan fails (-2) while a join attempt is still running
+  delay(100);
   int found = WiFi.scanNetworks();
   String names[8]; int count = 0;
   for (int i = 0; i < found && count < 8; i++) {          // scan results come strongest first
@@ -238,7 +296,8 @@ void keepWifi() {
     if (!dup && isKnown(s)) names[count++] = s;
   }
   WiFi.scanDelete();
-  String pick = count ? names[turn++ % count] : String(WIFI_SSID);
+  static int blind = 0;           // nothing known in sight (or scan failed): alternate the built-ins
+  String pick = count ? names[turn++ % count] : String((blind++ % 2) ? CAMPUS_SSID : WIFI_SSID);
   Serial.printf("WIFI known_in_range=%d networks=%d joining=%s\n", count, found, pick.c_str());
   WiFi.disconnect();
   WiFi.begin(pick.c_str(), passwordFor(pick).c_str());   // non-blocking: sensing carries on while it connects
@@ -283,7 +342,7 @@ void addNetwork(const String& ssid, const String& pass, bool now) {
 void forgetNetwork(const String& ssid) {
   JsonArray a = savedNets.as<JsonArray>();
   for (size_t i = 0; i < a.size(); i++) if (ssid == a[i]["s"].as<const char*>()) { a.remove(i); saveNets(); report("Forgot " + ssid + "."); return; }
-  report(ssid == WIFI_SSID ? ssid + " is built into the firmware and cannot be removed." : ssid + " was not saved.");
+  report(ssid == WIFI_SSID || ssid == CAMPUS_SSID ? ssid + " is built into the firmware and cannot be removed." : ssid + " was not saved.");
 }
 
 // Downloads new firmware into the spare app slot, checks its SHA-256, and restarts into it.
@@ -365,7 +424,8 @@ void takeSample() {
   if (clockReady()) queue.push(rd);
 
   // Save the learned baseline hourly so a power cut does not restart learning.
-  if (millis() - tSave > 3600000UL) {
+  if (saveBaseline || millis() - tSave > 3600000UL) {
+    saveBaseline = false;
     tSave = millis();
     store.putBytes("base", baseline, sizeof(baseline));
     store.putULong("learned", learnedSeconds);
@@ -400,6 +460,7 @@ String buildBody(int n) {
   meta["fw"] = FIRMWARE; meta["rssi"] = WiFi.RSSI(); meta["q"] = queue.count(); meta["ssid"] = WiFi.SSID();
   JsonArray saved = meta["saved"].to<JsonArray>();
   saved.add(WIFI_SSID);
+  if (String(CAMPUS_SSID) != WIFI_SSID) saved.add(CAMPUS_SSID);
   for (JsonObject n : savedNets.as<JsonArray>()) saved.add(n["s"].as<const char*>());
   if (pendingScan.length()) meta["scan"] = serialized(pendingScan);
   if (pendingReport.length()) meta["report"] = pendingReport;
@@ -436,9 +497,12 @@ void sendBatch() {
   http.begin(tls, String("https://") + SUPABASE_HOST + "/rest/v1/rpc/ingest");
   http.addHeader("Content-Type", "application/json");
   http.addHeader("apikey", SUPABASE_ANON);
+  const char* want[] = { "Date" };
+  http.collectHeaders(want, 1);
   int code = http.POST(buildBody(n));
   if (code == 200) {
     String reply = http.getString();
+    clockFromServer(http.header("Date"));
     queue.pop(n);
     noticeable = jsonField(reply, "noticeable", noticeable);
     strong = jsonField(reply, "strong", strong);
@@ -464,9 +528,7 @@ void setup() {
   Serial.setTimeout(50);
   digitalWrite(FAN_RELAY_PIN, RELAY_ACTIVE_LOW ? LOW : HIGH);   // fan on
   pinMode(FAN_RELAY_PIN, OUTPUT);
-  Wire.begin(21, 22);
-  lcd.init();
-  lcd.backlight();
+  lcdStart();
   lcdLine(0, "Smart Odour");
   lcdLine(1, "Monitoring " FIRMWARE);
   dht.begin();
@@ -488,9 +550,12 @@ void loop() {
   unsigned long now = millis();
   keepWifi();
   keepOta();
+  keepClock();
   readUsbCommands();
   if (now - tLive >= LIVE_MS) { tLive = now; printLive(); }
+  if (now - tLcdInit >= LCD_REINIT_MS) { tLcdInit = now; lcdStart(); }
   if (now - tLcd >= LCD_MS) { tLcd = now; updateLcd(); }
+  fanOn();                      // the fan always runs
   if (now >= WARMUP_MS && now - tSample >= SAMPLE_MS) { tSample = now; takeSample(); }   // first sample right after warm-up
   if (now - tSend >= failWait) { tSend = now; sendBatch(); }
   delay(20);

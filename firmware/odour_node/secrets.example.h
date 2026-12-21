@@ -12,3 +12,7 @@
 #define DEVICE_KEY    "KEY_FROM_ADMIN_PAGE"
 // Password for wireless updates. Wireless updates stay off until you change this.
 #define OTA_PASSWORD  "CHANGE_ME"
+
+// Optional second network, tried as well as the first (plain WPA2, no login page).
+// #define CAMPUS_SSID     "CAMPUS_WIFI"
+// #define CAMPUS_PASSWORD "CAMPUS_PASSWORD"
