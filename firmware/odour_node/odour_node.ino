@@ -41,7 +41,7 @@
 #define CAMPUS_PASSWORD WIFI_PASSWORD
 #endif
 
-#define FIRMWARE "2.4.4"
+#define FIRMWARE "2.4.5"
 
 // ---- hardware
 const int MQ_PINS[odour::SENSORS] = {32, 33, 34, 35};
@@ -152,7 +152,7 @@ String timeLeft(unsigned long seconds) {
   String sec = String(seconds % 60);
   return String(seconds / 60) + ":" + (sec.length() < 2 ? "0" : "") + sec;
 }
-// "Fuel gas    1.1x": name on the left, how many times clean air on the right.
+// "MQ-5        1.1x": sensor name on the left, how many times clean air on the right.
 String gasLine(const char* name, float ratio) {
   String v = String(ratio, 1) + "x", t = name;
   while (t.length() + v.length() < 16) t += ' ';
@@ -180,16 +180,18 @@ void updateLcd() {
       lcdLine(1, isnan(lastHum) ? "Check DHT11" : "Humidity " + String(lastHum, 0) + "%");
       break;
     case 2:
-      lcdLine(0, "Gas vs clean air");
-      lcdLine(1, "1.0x = same");
+      lcdLine(0, "Sensor response");
+      lcdLine(1, "1.0x = clean air");
       break;
+    // Sensor names, not gas names: MQ sensors react to many gases, so the screen must not
+    // claim which gas is present. The farm smell is a mix, not fuel gas or carbon monoxide.
     case 3:
-      lcdLine(0, gasLine("Fuel gas", lastRatio[0]));
-      lcdLine(1, gasLine("Butane gas", lastRatio[1]));
+      lcdLine(0, gasLine("MQ-5", lastRatio[0]));
+      lcdLine(1, gasLine("MQ-6", lastRatio[1]));
       break;
     case 4:
-      lcdLine(0, gasLine("CO gas A", lastRatio[2]));
-      lcdLine(1, gasLine("CO gas B", lastRatio[3]));
+      lcdLine(0, gasLine("MQ-7 A", lastRatio[2]));
+      lcdLine(1, gasLine("MQ-7 B", lastRatio[3]));
       break;
     default:
       lcdLine(0, WiFi.status() == WL_CONNECTED ? "WiFi connected" : "No WiFi");

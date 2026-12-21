@@ -14,9 +14,9 @@ import argparse, csv, json, sys, time, urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
-GASES = ['Fuel gas (MQ-5)', 'Butane gas (MQ-6)', 'CO gas A (MQ-7)', 'CO gas B (MQ-7)']
+GASES = ['MQ-5', 'MQ-6', 'MQ-7 A', 'MQ-7 B']
 USB_CHIPS = {0x10C4: 'CP210x', 0x1A86: 'CH340/CH9102', 0x0403: 'FTDI', 0x303A: 'Espressif'}
-FIELDS = ['time', 'index', 'level', 'fuel_gas_x', 'butane_gas_x', 'co_a_x', 'co_b_x', 'temp_c', 'humidity', 'queued', 'learning']
+FIELDS = ['time', 'index', 'level', 'mq5_x', 'mq6_x', 'mq7a_x', 'mq7b_x', 'temp_c', 'humidity', 'queued', 'learning']
 
 def find_board():
     from serial.tools import list_ports

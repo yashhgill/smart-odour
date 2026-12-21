@@ -17,7 +17,7 @@ class T(unittest.TestCase):
     def test_plain_words(self):
         k, d = parse(LIVE_WARM.decode().strip()); self.assertIn('Warming up, 4:32 left', explain_live(d)[0])
         k, d = parse(READ.decode().strip()); m = explain_reading(d)
-        self.assertIn('Air is NOTICEABLE. Odour 44 of 100', m[0]); self.assertIn('Fuel gas 1.8x', m[1])
+        self.assertIn('Air is NOTICEABLE. Odour 44 of 100', m[0]); self.assertIn('MQ-5 1.8x', m[1])
     def test_warnings(self):
         k, d = parse(LIVE_BAD.decode().strip()); m = ' '.join(explain_live(d))
         self.assertIn('voltage divider', m); self.assertIn('Check its wire', m); self.assertIn('not answering', m)
@@ -26,7 +26,7 @@ class T(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path, n = run(Lines([b'MQ7_1(CO):634\n', LIVE_WARM, READ]), tmp, write=sent.append, stop_after=1)
             rows = list(csv.DictReader(path.open()))
-            self.assertEqual(n, 1); self.assertEqual(rows[0]['index'], '44.4'); self.assertEqual(rows[0]['fuel_gas_x'], '1.80')
+            self.assertEqual(n, 1); self.assertEqual(rows[0]['index'], '44.4'); self.assertEqual(rows[0]['mq5_x'], '1.80')
             self.assertIn('MQ7_1(CO):634', path.with_suffix('.log').read_text())
         self.assertTrue(sent[0].startswith(b'T'))
 

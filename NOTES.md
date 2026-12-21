@@ -33,3 +33,17 @@ Next: run select private.clear_sample(); before collecting report results. Add t
 ## Wrong firmware on the board, now 2.4.4 on campus Wi-Fi (2026-12-21)
 Changed: another Claude on Azira's Windows laptop had put the old Cloudflare firmware (odour_node_d1) on the board, so every upload got HTTP 500 and the site had no data. Firmware 2.4.4 went back on over Wi-Fi with espota. It merges that laptop's 2.4.2 (campus network, LCD refresh, fan held on), with campus details now in secrets.h (CAMPUS_SSID, CAMPUS_PASSWORD). UTeM-IOT gives no NTP, so the clock is set from the server's Date header. Sending BASELINE over USB takes the current air as clean without 24 h of learning; this was done indoors on 21 Dec, after one sensor read 31x its old baseline. The project is copied to Documents\smart-odour on the laptop (SSH over Tailscale). USB flashing from that laptop needs the BOOT button held; Wi-Fi updates work.
 Next: only upload firmware/odour_node, never odour_node_d1 or odour_node_v1x. Voltage dividers are still missing. The other 4 locations hold sample data from November. Remove laptop access with archive/laptop-access/undo.ps1 when finished.
+
+## PSM 2 presentation slides (2026-12-21)
+Changed: made a 20-slide deck with a speaker script (Claude Slides, private link; PDFs and source in report/slides-psm2, local only; PDFs also on the laptop's Desktop and in Documents\smart-odour\slides). Facts follow the 23 Nov report. New slides explain how MQ sensors react to farm odour after rain (Liu et al. 2007, Moufid et al. 2021) and how to separate smell from humidity (DHT11 correction, smell reports within 5 minutes, rain-without-smell check). Fan checked: firmware switches it on at boot and never off.
+Not verified: field results, rain test, fan seen spinning, live deck view in Chrome (checked as a local render).
+Next: report still says Telegram channel, 174 x 147 x 78 mm box, dividers fitted and 19 tests; the slides say bot, 122 x 92 x 72 mm, dividers planned and 28 tests. Fix the report to match and add the two references. The compact box needs shelter from rain.
+
+## Farm gases, metric logic and report update (2026-12-21)
+
+- Firmware 2.4.5 is on the board (sent over Wi-Fi). The LCD shows sensor names (MQ-5, MQ-6, MQ-7 A/B) instead of "Fuel gas", "Butane gas" and "CO gas", because the sensors cannot name a gas. USB tool, test and docs/LCD.md match. CSV columns are now `mq5_x`, `mq6_x`, `mq7a_x`, `mq7b_x`.
+- Truth to keep: farm odour is mainly ammonia, hydrogen sulphide and organic vapours. MQ-5/6/7 are not made for these. The node shows change from clean air. Its response to the real smell is untested. Best upgrade: MQ-137 in place of one MQ-7.
+- Slides: 22 now (new: farm gases, meaning of every number), with real box photo and credited stock photos. Sources in `report/slides-psm2/` (local only): `build.py` runs `v2.py`.
+- Report: new file `report/Smart Odour Monitoring Platform (21 Dec).docx` and PDF; the 23 Nov file is unchanged. Added Tables 4.7 and 4.8, Figures 1.1 and 5.5, four references, 28 tests. References were added by hand inside the Mendeley list, so a Mendeley refresh may drop them.
+- The printed box matches the 174 x 147 x 78 mm design, judged from photos (LCD window and screw spacing).
+- Next: Azira fills the yellow notes (field results, dates, prices), dividers, MQ-137, field test.
