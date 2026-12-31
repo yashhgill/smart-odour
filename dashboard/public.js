@@ -4,11 +4,11 @@ $('#mk').innerHTML = LOGO; themeButton($('#theme'));
 if (C.DEMO || C.BANNER) $('#demo').innerHTML = `<div class="demo">${esc(C.BANNER || 'Demonstration with simulated data')}</div>`;
 if (C.TELEGRAM_LINK) { const t = $('#tg'); t.href = C.TELEGRAM_LINK; t.hidden = false; $('#tg2').href = C.TELEGRAM_LINK; $('#tgband').hidden = false; }
 
-// During learning the number is shown but carries no level, because it isn't meaningful yet.
+// While learning, or warming up after being switched on, the number is shown but carries no level: it isn't meaningful yet.
 const shownIndex = l => l.online && l.recorded_at ? l.odour_index : null;
 // A sensor in test mode isn't at its location yet, so it never sets a level or the headline.
-const levelOf = l => l.online && !l.learning && !l.test_mode ? l.level : null;
-const wordOf = l => !l.has_device && !l.recorded_at ? 'No sensor' : !l.online ? 'Offline' : l.test_mode ? 'Test' : l.learning ? 'Learning' : LEVELS[l.level];
+const levelOf = l => l.online && !l.learning && !l.warming_since && !l.test_mode ? l.level : null;
+const wordOf = l => !l.has_device && !l.recorded_at ? 'No sensor' : !l.online ? 'Offline' : l.test_mode ? 'Test' : l.learning ? 'Learning' : l.warming_since ? 'Warming up' : LEVELS[l.level];
 
 // A ring of dots: how much of the 0 to 100 scale is lit.
 function dotRing(index, lvl) {
@@ -98,13 +98,14 @@ async function loadStatus() {
   const worst = Math.max(0, ...live.map(l => l.level));
   const bad = live.filter(l => l.level === worst && worst > 0).map(l => l.name);
   const learning = locs.filter(l => l.online && l.learning && !l.test_mode);
+  const warming = locs.filter(l => l.online && l.warming_since && !l.learning && !l.test_mode);
   const testing = locs.filter(l => l.test_mode);
   if (!C.DEMO && !C.BANNER) $('#demo').innerHTML = testing.length ? `<div class="demo">${esc(testing.map(l => l.name).join(', '))}: test sensor, not on campus yet. These readings are not from this location.</div>` : '';
   const realOnline = locs.some(l => l.online && !l.test_mode), testOnline = testing.some(l => l.online);
-  $('#headline').textContent = !realOnline ? (testOnline ? 'SENSOR IN TEST' : 'NO SENSORS ONLINE') : !live.length && learning.length ? 'LEARNING CLEAN AIR' : worst === 2 ? 'CLOSE YOUR WINDOWS' : worst === 1 ? 'YOU MAY SMELL IT' : 'AIR IS NORMAL';
-  $('#where').textContent = !realOnline && testOnline ? 'No sensor is on campus yet.' : !live.length && learning.length ? `${learning.map(l => l.name).join(', ')}: levels start after 24 hours of learning.` : !live.length ? 'No location is reporting right now.' : worst === 0 ? (live.length === 1 ? `Normal at ${live[0].name}.` : `Normal at all ${live.length} reporting locations.`) : `${LEVELS[worst]} odour at ${bad.join(', ')}.`;
+  $('#headline').textContent = !realOnline ? (testOnline ? 'SENSOR IN TEST' : 'NO SENSORS ONLINE') : !live.length && learning.length ? 'LEARNING CLEAN AIR' : !live.length && warming.length ? 'SENSOR WARMING UP' : worst === 2 ? 'CLOSE YOUR WINDOWS' : worst === 1 ? 'YOU MAY SMELL IT' : 'AIR IS NORMAL';
+  $('#where').textContent = !realOnline && testOnline ? 'No sensor is on campus yet.' : !live.length && learning.length ? `${learning.map(l => l.name).join(', ')}: levels start after 24 hours of learning.` : !live.length && warming.length ? `${warming.map(l => l.name).join(', ')}: switched on at ${fmtTime(warming[0].warming_since)}. High readings are normal until the sensor settles.` : !live.length ? 'No location is reporting right now.' : worst === 0 ? (live.length === 1 ? `Normal at ${live[0].name}.` : `Normal at all ${live.length} reporting locations.`) : `${LEVELS[worst]} odour at ${bad.join(', ')}.`;
   $('#updated').textContent = 'UPDATED ' + fmtTime(st.server_time);
-  const chip = $('#dchip'); chip.textContent = live.length ? LEVELS[worst].toUpperCase() : 'NO DATA'; chip.className = 'dchip c' + (live.length ? worst : 'x');
+  const chip = $('#dchip'); chip.textContent = live.length ? LEVELS[worst].toUpperCase() : warming.length ? 'NOT READY' : 'NO DATA'; chip.className = 'dchip c' + (live.length ? worst : 'x');
   scale(settings);
   trends = await Promise.all(locs.map(l => l.has_device || l.recorded_at ? rpc('get_trend', { p_location: l.id, p_hours: 24 }) : []));
   paint();

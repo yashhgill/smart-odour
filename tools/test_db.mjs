@@ -397,9 +397,12 @@ test('a sensor that was just switched on reports warming up, not an odour, and a
   let t = await texts();
   assert.equal(t.length, 1); assert.match(t[0], /warming up.*not an odour alert/);
   assert.match((await bot('/status', 61)).text, /Lestari: sensor warming up since/);
+  const site = async () => (await rpc(db, 'get_status')).locations.find(l => l.id === loc).warming_since;
+  assert.ok(await site());
   await send(Array.from({ length: 11 }, (_, k) => row(11 - k, 10)));
   t = await texts();
   assert.equal(t.length, 2); assert.match(t[1], /has settled/);
+  assert.equal(await site(), null);
   assert.equal((await q1(`select private.warming_since('NODE-1', now()) w`))[0].w, null);
   await db.exec(`update alerts set created_at = created_at - interval '40 minutes'`);
   await send([row(-1, 70), row(-2, 71)]);

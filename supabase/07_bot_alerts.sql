@@ -98,5 +98,28 @@ begin
   return v;
 end $$;
 
+-- The website shows a raised reading as warming up, not as an odour level.
+create or replace function public.get_status() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object(
+    'settings', (select jsonb_build_object('noticeable', noticeable, 'strong', strong,
+                  'calibrated', calibrated_at is not null, 'sample_seconds', sample_seconds)
+                 from public.settings where id = 1),
+    'server_time', now(),
+    'locations', coalesce(jsonb_agg(row_to_json(t) order by t.kind = 'farm' desc, t.name), '[]'::jsonb))
+  from (
+    select l.id, l.name, l.kind, l.lat, l.lng, l.test_mode, r.recorded_at, r.odour_index, r.level, r.temperature, r.humidity, r.learning,
+           case when r.level > 0 then private.warming_since(d.id, now()) end as warming_since,
+           d.id is not null as has_device,
+           coalesce(d.last_seen > now() - make_interval(secs => (select sample_seconds * 3 from public.settings)), false) as online,
+           e.started_at as event_started_at, e.strong_at as event_strong_at
+    from public.locations l
+    left join lateral (select * from public.devices x where x.location_id = l.id order by x.last_seen desc nulls last limit 1) d on true
+    left join lateral (select * from public.readings x where x.location_id = l.id order by x.recorded_at desc limit 1) r on true
+    left join public.events e on e.location_id = l.id and e.ended_at is null
+    where l.active
+  ) t
+$$;
+
 revoke all on function private.warming_since(text, timestamptz), private.recent_alerts(),
   private.queue_alert(text, text, int, bigint, text), private.status_text() from public, anon, authenticated;
