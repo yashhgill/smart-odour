@@ -66,3 +66,12 @@ Next: power the node, install 2.5.0, fit the MQ-135 on GPIO35 and warm it 24 h, 
 - The node came back on at 10:35 on 31 Dec (firmware 2.4.5). Azira's phone subscribed at 10:52, so it missed the 10:36 alerts; the older messages in that chat are from the PSM 1 bot.
 - Every STRONG alert in December came within two minutes of power-on: cold MQ sensors read high. `supabase/07_bot_alerts.sql` (live in the database, 36 tests pass) reports "warming up" until 5 readings are below Noticeable or 24 h have passed, sends only Strong when both levels start together, and shows the last 24 h of alerts on /start and /status.
 - The website says SENSOR WARMING UP too: `get_status` returns `warming_since` while a raised reading is not settled, and the page shows the number without a level. MQ-7 B reads about 9x its baseline, so if Lekiu is still high after 24 h in clean air, use Re-learn on the admin page (no levels for 24 h).
+
+## 31 December 2026, afternoon: false warnings in clean air
+- Cause: MQ-7 B alone read 2.05x while the other three read clean, and the old index (geometric mean of the top two) let it reach 30.7, Noticeable.
+- `supabase/08_two_sensors_agree.sql` (live): the database recalculates the index from the ratios as the second-highest ratio. One sensor alone cannot raise it. On the recorded 7.4 days, time at 30 or more falls from 22.2% to 7.7% and events from 32 to 10 (a recalculation, not a field test). Stored readings keep their old index.
+- `supabase/09_warmup_events.sql` (live): events that start while the sensors warm up are marked `warmup` and left out of history, reports, hourly chart and strip. Three December events marked; nothing deleted.
+- 37 database tests, 9 USB tool tests and the device logic tests pass. Report (146 pages) and slides 9, 12, 13, 19 and 22 follow the new rule.
+- The LCD calculates its own index with the installed firmware 2.4.5, so it can still show the old score. `tools/out/odour_node_2.4.6.bin` is 2.4.5 with only the new rule (compiled, not installed; contains Wi-Fi details, never commit). The 2.5.0 source also has the new rule.
+- Limit: a gas that affects only one sensor is now missed. The boiled-egg test must show that two sensors respond.
+- Next: install 2.4.6 when approved, controlled test, MQ-135 in place of MQ-7 B, and EV1 results on 3 January.

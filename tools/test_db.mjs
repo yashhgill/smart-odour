@@ -6,7 +6,7 @@ let db, KEY, loc, loc2;
 const ADMIN = '11111111-1111-1111-1111-111111111111';
 const asAdmin = { role: 'authenticated', uid: ADMIN };
 const iso = minsAgo => new Date(Math.floor(Date.now() / 60000) * 60000 - minsAgo * 60000).toISOString();
-const row = (minsAgo, i, extra = {}) => ({ t: iso(minsAgo), i, r: [1.1, 1, 1.2, 1], tc: 29, h: 80, ...extra });
+const row = (minsAgo, i, extra = {}) => ({ t: iso(minsAgo), i, r: Array(4).fill(4 ** (Math.min(100, Math.max(0, i)) / 100)), tc: 29, h: 80, ...extra });
 const send = (rows, key = KEY, dev = 'NODE-1') => rpc(db, 'ingest', { p_device: dev, p_key: key, p_rows: rows, p_meta: { fw: 't', rssi: -60, q: 0 } });
 const q1 = async (s, a) => (await db.query(s, a)).rows;
 const reset = () => db.exec(`delete from alerts; delete from events; delete from readings; delete from smell_reports; delete from device_stats; delete from net.sent; delete from private.config;`);
@@ -307,7 +307,7 @@ test('firmware updates only come from the project storage, with a checksum', asy
 
 test('raw values and sensor names are stored, and a swap never mixes two sensors in one average', async () => {
   await reset();
-  await send([row(3, 5, { a: [900, 1900, 547, 210] }), row(2, 5, { a: [902, 1904, 549, 212] })]);
+  await send([row(3, 5, { r: [1.1, 1, 1.2, 1], a: [900, 1900, 547, 210] }), row(2, 5, { r: [1.1, 1, 1.2, 1], a: [902, 1904, 549, 212] })]);
   const from = iso(10), to = iso(-1);
   let t = await rpc(db, 'get_sensor_trend', { p_location: loc, p_from: from, p_to: to, p_bucket_s: 3600 });
   assert.equal(t.sensors[3], 'MQ-7 B');
@@ -407,6 +407,12 @@ test('a sensor that was just switched on reports warming up, not an odour, and a
   await db.exec(`update alerts set created_at = created_at - interval '40 minutes'`);
   await send([row(-1, 70), row(-2, 71)]);
   assert.match((await texts()).at(-1), /^STRONG/);
+  // Only the real event counts in the history; the warm-up event is kept but marked.
+  assert.deepEqual((await q1('select warmup from events order by id')).map(x => x.warmup), [true, false]);
+  const range = { p_from: iso(60), p_to: iso(-5) };
+  assert.equal((await rpc(db, 'get_summary', range)).events, 1);
+  assert.equal((await rpc(db, 'get_events', range)).length, 1);
+  assert.equal((await rpc(db, 'get_hourly', { p_days: 1 })).reduce((n, h) => n + h.strong_min + h.noticeable_min, 0), 2);
   await db.exec('delete from telegram_subscribers');
 });
 
@@ -426,4 +432,14 @@ test('a phone that subscribes late sees the alerts others already got', async ()
   assert.match(late, /last 24 hours:\n.*STRONG odour at Kolej Kediaman Lestari/);
   assert.equal(late.split('last 24 hours:')[1], early.split('last 24 hours:')[1]);
   await db.exec('delete from telegram_subscribers');
+});
+
+test('two sensors must agree: one drifting sensor alone never raises the index', async () => {
+  await reset();
+  const at = async (m, r) => { await send([row(m, 99, { r })]); return (await q1('select odour_index i, level from readings order by recorded_at desc limit 1'))[0]; };
+  assert.deepEqual(await at(9, [1.03, 1.06, 1, 4]), { i: 4.2, level: 0 });      // MQ-7 B alone, whatever index the node sent
+  assert.deepEqual(await at(8, [1, 1, 1, 50]), { i: 0, level: 0 });
+  assert.deepEqual(await at(7, [2, 1, 2, 1]), { i: 50, level: 1 });
+  assert.deepEqual(await at(6, [4, 9, 1, 1]), { i: 100, level: 2 });
+  const bad = await send([row(5, 500)]); assert.equal(bad.rejected, 1);        // an impossible index is still refused
 });

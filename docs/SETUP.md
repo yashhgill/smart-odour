@@ -47,7 +47,7 @@ The first reading comes after the 5-minute warm-up, then one a minute. Levels me
 ## 2. Database (Supabase, free)
 
 1. Create a project at supabase.com, region Singapore.
-2. In the SQL editor run `supabase/01_schema.sql`, `02_functions.sql`, `03_jobs.sql`, `04_bot_and_control.sql`, `05_wifi_and_updates.sql`, `06_test_sessions.sql` and `07_bot_alerts.sql`, in order.
+2. In the SQL editor run `supabase/01_schema.sql`, `02_functions.sql`, `03_jobs.sql`, `04_bot_and_control.sql`, `05_wifi_and_updates.sql`, `06_test_sessions.sql`, `07_bot_alerts.sql`, `08_two_sensors_agree.sql` and `09_warmup_events.sql`, in order.
 3. Authentication > Users > Add user. Copy its ID and run `insert into public.app_admins values ('USER-ID');`
 
 ## 3. Dashboard

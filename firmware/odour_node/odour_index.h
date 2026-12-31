@@ -4,10 +4,10 @@
 //   ratio = baseline Rs in clean air / Rs now
 // ratio 1.0 means "same as clean air"; ratio 2.0 means "twice the response".
 //
-// Odour Index = 0..100 on a log scale, where 100 means ratio 4 or more, using the
-// geometric mean of the two most responsive sensors, each capped at 4. One sensor
-// alone therefore tops out at 50: enough to notice, never enough for "strong", so
-// a single faulty sensor cannot cause a strong alert. It is a relative index, not ppm.
+// Odour Index = 0..100 on a log scale of the second-highest ratio, where 100 means
+// 4 or more. Two sensors must therefore agree: one drifting or faulty sensor alone
+// cannot raise it at all. It is a relative index, not ppm. The database calculates
+// the same number (supabase/08_two_sensors_agree.sql).
 #pragma once
 #include <math.h>
 
@@ -57,9 +57,8 @@ inline float indexFromRatios(const float r[SENSORS]) {
     if (r[i] > top1) { top2 = top1; top1 = r[i]; }
     else if (r[i] > top2) { top2 = r[i]; }
   }
-  if (top1 > FULL_SCALE_RATIO) top1 = FULL_SCALE_RATIO;
   if (top2 > FULL_SCALE_RATIO) top2 = FULL_SCALE_RATIO;
-  float v = 100.0f * log(sqrtf(top1 * top2)) / log(FULL_SCALE_RATIO);
+  float v = 100.0f * log(top2) / log(FULL_SCALE_RATIO);
   if (v < 0.0f) v = 0.0f;
   if (v > 100.0f) v = 100.0f;
   return roundf(v * 10.0f) / 10.0f;

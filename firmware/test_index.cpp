@@ -15,11 +15,13 @@ int main() {
   assert(near(indexFromRatios(four), 100));
   float huge[4] = {50, 50, 50, 50};
   assert(near(indexFromRatios(huge), 100));
-  // one faulty sensor alone stays below the 60 "strong" threshold
+  // one faulty sensor alone does not raise the index
   float oneBad[4] = {50, 1, 1, 1};
   float i = indexFromRatios(oneBad);
   printf("one faulty sensor gives index %.1f\n", i);
-  assert(near(i, 50));
+  assert(near(i, 0));
+  float drift[4] = {1.165f, 1.03f, 1.057f, 2.05f};       // measured 31 Dec 2026, clean air, MQ-7 B drifting
+  assert(indexFromRatios(drift) < 30);
   // Rs falls as output voltage rises
   assert(rsFromVolts(2.0f) < rsFromVolts(1.0f));
   assert(rsFromVolts(0.0f) > 0 && std::isfinite(rsFromVolts(5.0f)));

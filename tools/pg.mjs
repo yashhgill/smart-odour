@@ -24,6 +24,8 @@ export async function makeDb() {
   await db.exec(sql('05_wifi_and_updates.sql'));
   await db.exec(sql('06_test_sessions.sql'));
   await db.exec(sql('07_bot_alerts.sql'));
+  await db.exec(sql('08_two_sensors_agree.sql'));
+  await db.exec(sql('09_warmup_events.sql'));
   return db;
 }
 // Calls a function the way the REST API would: as a given role, with named args.

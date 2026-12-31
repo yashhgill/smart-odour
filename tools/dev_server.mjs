@@ -46,7 +46,7 @@ if (LIVE) {
   for (let t = now - DAYS * 864e5; t <= now; t += STEP) {
     let v = 4 + rnd() * 5;
     for (const p of plumes) if (t >= p.at && t <= p.at + p.len) { const f = Math.sin(Math.PI * (t - p.at) / p.len); v = Math.max(v, Math.min(p.peak * Math.pow(f, .5), 100) + rnd() * 4); }
-    rows.push({ t: new Date(t).toISOString(), i: +Math.min(v, 100).toFixed(1), r: [1 + v / 100, 1 + v / 120, 1 + v / 90, 1 + v / 150].map(x => +x.toFixed(2)), a: [900 + v * 9, 1900 + v * 7, 547 + v * 6, 210 + v * 3].map(x => Math.round(x)), tc: +(27 + 3 * Math.sin(t / 137e5) + rnd()).toFixed(1), h: Math.round(75 + 10 * Math.sin(t / 137e5)) });
+    rows.push({ t: new Date(t).toISOString(), i: +Math.min(v, 100).toFixed(1), r: [1, 0.95, 1.05, 0.9].map(k => +Math.max(1, k * 4 ** (Math.min(v, 100) / 100)).toFixed(3)), a: [900 + v * 9, 1900 + v * 7, 547 + v * 6, 210 + v * 3].map(x => Math.round(x)), tc: +(27 + 3 * Math.sin(t / 137e5) + rnd()).toFixed(1), h: Math.round(75 + 10 * Math.sin(t / 137e5)) });
     if (rows.length === 60) { await rpc(db, 'ingest', { p_device: dev, p_key: key, p_rows: rows, p_meta: { fw: 'sim', rssi: -62, q: 0 } }); rows = []; }
   }
   if (rows.length) await rpc(db, 'ingest', { p_device: dev, p_key: key, p_rows: rows, p_meta: { fw: 'sim', rssi: -62, q: 0 } });
