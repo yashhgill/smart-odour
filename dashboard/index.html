@@ -6,6 +6,10 @@
 <header class="bar"><span id="mk"></span><span class="brand">Smart Odour Monitoring</span><span class="scope">Universiti Teknikal Malaysia Melaka</span>
   <span class="right"><button class="btn" id="guide">Guide</button><a id="tg" class="btn" hidden>Telegram alerts</a><button class="btn" id="theme"></button><a class="btn" href="admin.html">Admin</a></span></header>
 <main class="wrap">
+  <section class="card" id="sensors"><div class="head"><div><h2>What each sensor reads</h2><div class="note" id="snote"></div></div>
+    <div class="sctl"><select id="sloc" aria-label="Location"></select><select id="srange" aria-label="Period"><option value="24">24 hours</option><option value="168">7 days</option></select><select id="sunit" aria-label="Show as"><option value="r">Compared with clean air</option><option value="a">Raw value (ADC)</option></select></div></div>
+    <div id="schart"></div><details class="tbl"><summary>Show the numbers</summary><div class="tscroll" id="stable"></div></details></section>
+
   <section class="top">
     <aside class="side">
       <div class="display" role="status"><div class="screen" id="headline">CHECKING THE AIR</div>
@@ -20,10 +24,6 @@
     <section class="card mapcard"><div id="map" role="application" aria-label="Campus map of sensor locations"></div>
       <div class="maplegend"><span><i class="k0"></i>Normal</span><span><i class="k1"></i>Noticeable</span><span><i class="k2"></i>Strong</span><span><i class="kx"></i>No data</span></div></section>
   </section>
-
-  <section class="card" id="sensors"><div class="head"><div><h2>What each sensor reads</h2><div class="note" id="snote"></div></div>
-    <div class="sctl"><select id="sloc" aria-label="Location"></select><select id="srange" aria-label="Period"><option value="24">24 hours</option><option value="168">7 days</option></select><select id="sunit" aria-label="Show as"><option value="r">Compared with clean air</option><option value="a">Raw value (ADC)</option></select></div></div>
-    <div id="schart"></div><details class="tbl"><summary>Show the numbers</summary><div class="tscroll" id="stable"></div></details></section>
 
   <section class="card tgband" id="tgband" hidden><div><h2>Get odour alerts on Telegram</h2><div class="note">Tap the button, then press Start in Telegram. No account or login needed. Send /stop any time.</div></div><a class="btn primary" id="tg2" target="_blank" rel="noopener">Get alerts on Telegram</a></section>
 
@@ -44,7 +44,7 @@
       <section class="card"><h3>The problem</h3><p>A chicken farm sits beside the UTeM campus at Durian Tunggal. Its smell drifts over the campus, mostly at night, and until now there was no record of when it happens, how often or where it is worst.</p></section>
       <section class="card"><h3>What we built</h3><p>A small sensor station measures the air every minute and sends it here. It learns what clean air looks like at its location, then shows how far the air has moved from that as a simple number. If the smell lasts, everyone who signed up gets a Telegram alert.</p></section>
       <section class="card"><h3>Where it covers</h3><p>The first sensor is assigned to Kolej Kediaman Lekiu (Satria). The system is ready for more sensors at Kolej Kediaman Lestari, the main cafeteria, FTMK and the farm side, each shown as its own point on the map.</p></section>
-      <section class="card"><h3>What the station uses</h3><p>Four MQ gas sensors, a DHT temperature and humidity sensor, a small fan that draws air across them and an LCD screen, all run by an ESP32.</p></section>
+      <section class="card"><h3>What the station uses</h3><p>Four MQ gas sensors, named in the chart at the top, a DHT temperature and humidity sensor, a small fan that draws air across them and an LCD screen, all run by an ESP32.</p></section>
       <section class="card"><h3>What comes next</h3><p>The MQ sensors detect gases, not dust. Adding a particle sensor such as the PMS5003 would let the same station and dashboard also track haze.</p></section>
       <section class="card"><h3>Help it get more accurate</h3><p>When you smell something, or when you don't, use "Can you smell it now?" at the top. Your answers show what the numbers mean in real life, and they are used to set the Noticeable and Strong levels.</p></section>
     </div></section>

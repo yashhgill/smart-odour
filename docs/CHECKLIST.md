@@ -55,7 +55,7 @@ The MQ modules run at 5 V and their output can rise close to 5 V, but ESP32 inpu
 
 - Main Cafeteria pin: Kafeteria Pelajar 1 was assumed. Ask Azira.
 - North Perimeter pin: chosen from satellite images. Ask Azira.
-- Sensor models: the firmware assumes MQ-5, MQ-6 and two MQ-7. Check the labels on the actual modules.
+- Sensor models: the design is MQ-5, MQ-6, MQ-7 and MQ-135 (GPIO32, 33, 34, 35). Check the labels on the actual modules. The firmware calls slot 4 MQ-7 B until MQ-135 is chosen on the admin page.
 
 ## When the sensor moves to Satria
 

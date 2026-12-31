@@ -6,8 +6,8 @@ These are the same pins as the PSM 1 board, so nothing needs moving to run the n
 |---|---|
 | MQ-5 AOUT | GPIO32 |
 | MQ-6 AOUT | GPIO33 |
-| MQ-7 A AOUT | GPIO34 |
-| MQ-7 B AOUT | GPIO35 |
+| MQ-7 AOUT | GPIO34 |
+| MQ-135 AOUT (was the second MQ-7, MQ-7 B) | GPIO35 |
 | DHT11 data | GPIO4 |
 | LCD SDA / SCL | GPIO21 / GPIO22 (I2C address 0x27) |
 | Fan relay IN | GPIO26, held on so the fan always runs |
@@ -25,4 +25,4 @@ Use a 5 V supply of at least 2 A. Four MQ heaters plus a fan is more than a lapt
 
 ## Sensor choice
 
-MQ-5, MQ-6 and MQ-7 are made for fuel gas, butane and carbon monoxide, not ammonia, the main poultry smell. Swapping one MQ-7 for an MQ-135 (about RM10) uses the same wiring and is the most useful single upgrade. Put it on GPIO35 in place of MQ-7 B, choose MQ-135 for that slot on the admin page, and power it for 24 hours before testing. MQ-137 is made for ammonia but costs more.
+MQ-5, MQ-6 and MQ-7 are made for fuel gas, butane and carbon monoxide, not ammonia, the main poultry smell. Swapping one MQ-7 for an MQ-135 (about RM10) uses the same wiring and is the most useful single upgrade. Put it on GPIO35 in place of MQ-7 B, choose MQ-135 for that slot on the admin page, and power it for 48 hours before the first test (the maker asks for more than 48 hours of first heating). MQ-137 is made for ammonia but costs more.

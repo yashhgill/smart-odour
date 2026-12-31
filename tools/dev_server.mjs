@@ -32,6 +32,7 @@ if (LIVE) {
   const id = await rpc(db, 'admin_save_location', { p_id: null, p_name: name, p_kind: kind, p_active: true, p_lat: lat, p_lng: lng }, asAdmin);
   const dev = `SIM-${i + 1}`;
   const { key } = await rpc(db, 'admin_save_device', { p_id: dev, p_location: id }, asAdmin);
+  await db.query(`update devices set sensors='["MQ-5","MQ-6","MQ-7","MQ-135"]' where id=$1`, [dev]);
   // Plan nightly plumes.
   const plumes = [];
   for (let d = 0; d < DAYS; d++) {

@@ -135,7 +135,10 @@ async function loadSensors() {
   const per = d.bucket_s >= 3600 ? `${Math.round(d.bucket_s / 3600)}-hour` : `${Math.round(d.bucket_s / 60)}-minute`;
   $('#snote').textContent = `${d.sample ? 'Sample data, not measured here. ' : ''}${per} average of each sensor. ${unit === 'r' ? '1.0 is clean air at this spot; 2.0 is twice the response.' : 'Raw value from 0 to 4095, before any correction.'} ${l.online ? '' : `This sensor is switched off. These are its last readings, up to ${fmtDate(l.recorded_at)} ${fmtTime(l.recorded_at)}.`}`;
   if (unit === 'a' && !series.some(s => s.points.length)) { $('#schart').innerHTML = '<div class="empty">Raw values are stored from firmware 2.5.0 onwards. There are none for this period.</div>'; $('#stable').innerHTML = ''; return; }
-  lineChart($('#schart'), series, { x: [from, end], gap: d.bucket_s * 2500, unit: unit === 'r' ? '×' : '', digits: unit === 'r' ? 2 : 0, label: `Average of ${names.join(', ')} over ${hours} hours` });
+  // One new, cold or faulty sensor can read hundreds of times clean air and would flatten the others. The index stops at 4×, so the chart stops at 5×.
+  const over = unit === 'r' ? series.map(s => [s.name, Math.max(...s.points.map(p => p[1]))]).filter(s => s[1] > 5) : [];
+  if (over.length) $('#snote').textContent += ` ${over.map(s => `${s[0]} goes above this chart (highest ${s[1].toFixed(s[1] < 10 ? 1 : 0)}×)`).join('; ')}. This is normal while a sensor warms up or is new; if it stays, check the sensor.`;
+  lineChart($('#schart'), series, { cap: unit === 'r' ? 5 : Infinity, x: [from, end], gap: d.bucket_s * 2500, unit: unit === 'r' ? '×' : '', digits: unit === 'r' ? 2 : 0, label: `Average of ${names.join(', ')} over ${hours} hours` });
   $('#stable').innerHTML = `<table><thead><tr><th>Time</th>${names.map(n => `<th class="num">${esc(n)}</th>`).join('')}<th class="num">°C</th><th class="num">Humidity</th><th class="num">Readings</th></tr></thead><tbody>${[...rows].reverse().slice(0, 200).map(r => `<tr><td>${fmtDate(r.t)} ${fmtTime(r.t)}</td>${r[unit].map(v => `<td class="num">${v == null ? '–' : Number(v).toFixed(unit === 'r' ? 2 : 0)}</td>`).join('')}<td class="num">${r.tc ?? '–'}</td><td class="num">${r.h ?? '–'}</td><td class="num">${r.n}</td></tr>`).join('')}</tbody></table>`;
 }
 ['#sloc', '#srange', '#sunit'].forEach(s => { $(s).onchange = loadSensors; });

@@ -66,14 +66,14 @@ function hoursChart(el, rows) {
 
 // Lines over time (or over sample number) on one shared axis. series: [{ name, points: [[x, y], ...] }], x in ms or a count.
 // Each sensor keeps its colour whichever page it is on. Point at the chart to read every value at that moment.
-function lineChart(el, series, { x: [x0, x1], gap = Infinity, unit = '', digits = 2, time = true, label = '', marks = [] }) {
+function lineChart(el, series, { x: [x0, x1], gap = Infinity, unit = '', digits = 2, time = true, label = '', marks = [], cap = Infinity }) {
   const all = series.flatMap(s => s.points.map(p => p[1]));
   if (!all.length) { el.innerHTML = '<div class="empty">No readings in this period.</div>'; return; }
   const W = Math.max(300, el.clientWidth || 720), H = W < 520 ? 230 : 290, L = 48, R = 12, T = marks.length ? 26 : 12, B = 28;
-  let lo = Math.min(...all), hi = Math.max(...all); const pad = (hi - lo || Math.abs(hi) * .1 || 1) * .08; lo -= pad; hi += pad;
+  let lo = Math.min(...all), hi = Math.min(Math.max(...all), cap); lo = Math.min(lo, hi); const pad = (hi - lo || Math.abs(hi) * .1 || 1) * .08; lo -= pad; hi += pad;
   const raw = (hi - lo) / 6, mag = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map(k => k * mag).find(k => k >= raw);
   const dp = Math.max(0, -Math.floor(Math.log10(step)) + (step / mag === 2.5 ? 1 : 0)), X = v => L + (v - x0) / (x1 - x0) * (W - L - R), Y = v => T + (hi - v) / (hi - lo) * (H - T - B);
-  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="${esc(label)}">`;
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="${esc(label)}"><clipPath id="lcclip"><rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}"/></clipPath>`;
   for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) s += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rule)"/><text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end" font-size="12" fill="var(--soft)">${v.toFixed(dp)}</text>`;
   const n = W < 520 ? 3 : 6, multi = x1 - x0 > 1.5 * 864e5;
   for (let k = 0; k <= n; k++) { const v = x0 + (x1 - x0) * k / n; s += `<text x="${X(v)}" y="${H - 8}" text-anchor="${k === 0 ? 'start' : k === n ? 'end' : 'middle'}" font-size="12" fill="var(--soft)">${time ? (multi ? fmtDate(v) : fmtTime(v)) : Math.round(v)}</text>`; }
@@ -81,7 +81,7 @@ function lineChart(el, series, { x: [x0, x1], gap = Infinity, unit = '', digits 
   series.forEach((q, i) => {
     let d = '', last = null;
     q.points.forEach(p => { d += `${last == null || p[0] - last > gap ? 'M' : 'L'}${X(p[0]).toFixed(1)} ${Y(p[1]).toFixed(1)}`; last = p[0]; });
-    s += `<path d="${d}" fill="none" stroke="var(--c${i + 1})" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    s += `<path d="${d}" clip-path="url(#lcclip)" fill="none" stroke="var(--c${i + 1})" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
   });
   el.innerHTML = `<div class="legend">${series.map((q, i) => `<span><i style="background:var(--c${i + 1})"></i>${esc(q.name)}</span>`).join('')}</div><div class="lc">${s}<line class="cross" y1="${T}" y2="${H - B}" stroke="var(--soft)" visibility="hidden"/></svg><div class="tip" hidden></div></div>`;
   const box = el.querySelector('.lc'), cross = el.querySelector('.cross'), tip = el.querySelector('.tip'), base = series.reduce((a, b) => b.points.length > a.points.length ? b : a).points;

@@ -10,9 +10,10 @@
  *   GPIO4   DHT11 data (3V3)
  *   GPIO21  LCD SDA, GPIO22 LCD SCL
  *   GPIO26  Fan relay IN, held on so the fan always runs (harmless if the fan is wired straight to 5V)
- * Slots in order: MQ-5, MQ-6, MQ-7 A, MQ-7 B, the same pins as the PSM 1 prototype.
- * Slot 4 may hold an MQ-135 instead: fit it, then choose it on the admin page (or send
- * "SLOT4 MQ-135" over USB). The node renames the slot and learns clean air again.
+ * Slots in order: MQ-5, MQ-6, MQ-7, MQ-135, on the same pins as the PSM 1 prototype.
+ * The PSM 1 prototype had a second MQ-7 (MQ-7 B) in slot 4. After the MQ-135 is fitted, choose
+ * it on the admin page or send "SLOT4 MQ-135" over USB: the node renames the slot and learns
+ * clean air again. Until then the slot is still called MQ-7 B, so old readings keep the right name.
  *
  * Controlled test: the admin page (or "TEST baseline 10 120" over USB) records a fixed number of
  * raw samples for one phase. Normal monitoring pauses until the test ends, so a test never

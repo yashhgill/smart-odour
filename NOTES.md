@@ -77,3 +77,15 @@ Next: power the node, install 2.5.0, fit the MQ-135 on GPIO35 and warm it 24 h, 
 - Next: install 2.4.6 when approved, controlled test, MQ-135 in place of MQ-7 B, and EV1 results on 3 January.
 - Handover folder for Azira: `/Volumes/Ugreen/Smart Odour PSM2 - LATEST (31 Dec 2026)` and a zip beside it (the drive is APFS, so Windows needs the zip sent another way). Holds the report, editable slides, a 6-slide "what is left" deck, workbook, test data, guides, STL files and a code zip without secrets.
 - Still open: 17,280 sample readings and 15 sample events (SAMPLE- devices, 9 to 14 Nov) are in the live database. Run `select private.clear_sample();` when Yashh agrees. Box still on 2.4.5.
+
+## 1 January 2027: MQ-135 is the fourth sensor
+- Azira asked for an MQ-135 in place of the second MQ-7 (slot 4, GPIO35). Code comments, WIRING, LCD, SETUP, CHECKLIST, admin hint and the simulated data now use MQ-5, MQ-6, MQ-7, MQ-135. The firmware still calls slot 4 MQ-7 B until MQ-135 is chosen on the admin page. That choice needs firmware **2.5.0** and starts a new 24 h of learning.
+- Website: the sensor chart is now first on the public page, stops at 5x and names any sensor above that. Committed locally, **not pushed**.
+- `tools/out/odour_node_2.5.0.bin` is compiled (90% flash). Never run on hardware. It contains Wi-Fi details, so never commit or share it. Use it instead of 2.4.6.
+- **Live finding:** slot 4 read 1.00 when the node went off on 31 Dec 18:33, and about 262x at 21:54 when it came back (peak 307, 23 by 01:09). Newly fitted MQ-135 or a wiring fault: ask Azira. The index stayed Normal after warm-up because two sensors must agree. Node offline since 1 Jan 01:09.
+- **Limit:** ammonia that moves only the MQ-135 does not raise the index. The boiled-egg test decides whether the MQ-135 needs its own threshold. Do not change the rule without that evidence.
+- **Availability test is not valid:** the Mac slept 23 times, 347 of about 1,273 checks made by 07:29 on 1 Jan. Stopped. Rerun `tools/probe.py` for 72 h on a computer that never sleeps.
+- Report (local, git-ignored): `report/build_v8.py` + `content_v8.py` + `harvard.py` build `Smart Odour Monitoring Platform (1 Jan 2027).docx`, 151 pages, main text ends on page 113. Adds the sensor change, classification test (EV11), user journey and Harvard references. Workbook sheet 7 calculates the confusion matrix. All test results not measured stay yellow.
+- Checks: 37 database tests, 9 USB tool tests and the index logic tests pass.
+- Handover: `/Volumes/Ugreen/Smart Odour PSM2 - LATEST (1 Jan 2027)` and a zip beside it. The 31 Dec folder is kept but old.
+- Next: approve the push to `main`; confirm the MQ-135 fitting; power the node; install 2.5.0 from the admin page; choose MQ-135; 48 h on; then EV1, EV3, EV10, EV11, smell reports and user test.

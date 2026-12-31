@@ -12,7 +12,7 @@ Each screen shows for 3 seconds.
 | `Temperature 29C` / `Humidity 81%` | Air around the node. | `Check DHT11` means that sensor is not answering. |
 | `Sensor response` / `1.0x = clean air` | Heading for the next two screens. | |
 | `MQ-5 1.1x` / `MQ-6 1.0x` | How strongly each sensor reacts compared with clean air. 2.0x means its resistance has halved, not twice the gas. It does not name the gas. | |
-| `MQ-7 A 1.2x` / `MQ-7 B 1.0x` | The same for the two MQ-7 sensors. | |
+| `MQ-7 1.2x` / `MQ-135 1.0x` | The same for the MQ-7 and the MQ-135. Before MQ-135 is chosen on the admin page this shows `MQ-7 A` and `MQ-7 B`. | |
 | `WiFi connected` / `All data sent` | Everything has reached the cloud. | |
 | `No WiFi` / `To send: 12` | 12 readings are saved and will send when WiFi returns (12 hours maximum). | Check the hotspot. |
 

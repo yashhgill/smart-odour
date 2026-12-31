@@ -64,7 +64,7 @@ The first reading comes after the 5-minute warm-up, then one a minute. Levels me
 
 ## Controlled odour test
 
-Needs firmware 2.5.0 and a node that has been powered for 24 hours.
+Needs firmware 2.5.0 and a node that has been powered for 24 hours (48 hours for a new MQ-135).
 
 1. On the admin page open **Controlled test**. Enter a name, 10 seconds and 120 samples, then start the baseline in clean air.
 2. At 120 of 120, place the odour source and start exposure. Remove it and start recovery. Each phase takes 20 minutes.
