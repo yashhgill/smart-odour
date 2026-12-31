@@ -3,6 +3,7 @@
   const STEPS = [
     { el: '.display', title: 'Is the air okay right now?', text: 'This screen gives the answer in plain words for the whole campus. If it says "Close your windows", there is a strong smell somewhere.' },
     { el: '#map', title: 'Where is it happening?', text: 'Each circle is a location with its current Odour Index. Green is normal, yellow is noticeable, red is strong and grey means no data. The chicken farm is labelled too.' },
+    { el: '#sensors', title: 'What does each sensor read?', text: 'One line for each gas sensor, averaged over time. The lines sit near 1.0 in clean air and rise when the air changes. Point at the chart to read the values.' },
     { el: '#scale', title: 'What does the number mean?', text: 'The Odour Index runs from 0 to 100. It compares the air with clean air at that same spot. Use this bar any time you are unsure what a number means.' },
     { el: '#locs', title: 'Check your own area', text: 'Every location has its own card with a 24-hour strip. Tap a card, like your kolej or the cafeteria, and the charts below show only that place.' },
     { el: '#whenscope', box: '.grid3', title: 'When does it usually happen?', text: 'These charts show the hours with the most odour, which places are worst and how often it happens. Change the period with the menu.' },

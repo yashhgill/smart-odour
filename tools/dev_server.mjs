@@ -20,7 +20,7 @@ await db.query('insert into app_admins values ($1)', [ADMIN]);
 
 // A seeded random so screenshots are repeatable.
 let seed = 42; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-const DAYS = 14, STEP = 60000, now = Math.floor(Date.now() / STEP) * STEP;
+const DAYS = Number(process.env.DAYS || 3), STEP = 60000, now = Math.floor(Date.now() / STEP) * STEP;
 const sites = [['North Perimeter (Farm Side)', 'farm', 1.6, 2.3170, 102.3157], ['Kolej Kediaman Lekiu (Satria)', 'residence', 1.05, 2.31108, 102.3137], ['Kolej Kediaman Lestari', 'residence', 1.0, 2.31514, 102.31612], ['FTMK Faculty Building', 'other', 0.5, 2.30805, 102.31887], ['Main Cafeteria / Waste Bay', 'other', 0.6, 2.31365, 102.31892]];
 if (LIVE) {
   for (const [name, kind, , lat, lng] of sites) {
@@ -46,7 +46,7 @@ if (LIVE) {
   for (let t = now - DAYS * 864e5; t <= now; t += STEP) {
     let v = 4 + rnd() * 5;
     for (const p of plumes) if (t >= p.at && t <= p.at + p.len) { const f = Math.sin(Math.PI * (t - p.at) / p.len); v = Math.max(v, Math.min(p.peak * Math.pow(f, .5), 100) + rnd() * 4); }
-    rows.push({ t: new Date(t).toISOString(), i: +Math.min(v, 100).toFixed(1), r: [1 + v / 100, 1 + v / 120, 1 + v / 90, 1 + v / 150].map(x => +x.toFixed(2)), tc: +(27 + 3 * Math.sin(t / 137e5) + rnd()).toFixed(1), h: Math.round(75 + 10 * Math.sin(t / 137e5)) });
+    rows.push({ t: new Date(t).toISOString(), i: +Math.min(v, 100).toFixed(1), r: [1 + v / 100, 1 + v / 120, 1 + v / 90, 1 + v / 150].map(x => +x.toFixed(2)), a: [900 + v * 9, 1900 + v * 7, 547 + v * 6, 210 + v * 3].map(x => Math.round(x)), tc: +(27 + 3 * Math.sin(t / 137e5) + rnd()).toFixed(1), h: Math.round(75 + 10 * Math.sin(t / 137e5)) });
     if (rows.length === 60) { await rpc(db, 'ingest', { p_device: dev, p_key: key, p_rows: rows, p_meta: { fw: 'sim', rssi: -62, q: 0 } }); rows = []; }
   }
   if (rows.length) await rpc(db, 'ingest', { p_device: dev, p_key: key, p_rows: rows, p_meta: { fw: 'sim', rssi: -62, q: 0 } });
@@ -59,6 +59,16 @@ if (LIVE) {
   }
 }
 await db.exec(`update alerts set status='skipped' where status='pending'`);
+if (!LIVE) {   // one finished and one running SIMULATED controlled test, to show the page
+  for (const [dev, done] of [['SIM-1', 120], ['SIM-2', 48]]) {
+    const id = await rpc(db, 'admin_test_start', { p_device: dev, p_name: `SIMULATED test ${dev}`, p_distance: 10, p_ref_label: 'TVOC', p_ref_unit: 'mg/m3' }, asAdmin);
+    for (const [k, p] of ['baseline', 'exposure', 'recovery'].entries()) for (let n = 1; n <= (done === 120 ? 120 : k === 0 ? 48 : 0); n++) {
+      const up = k === 1 ? 1 - Math.exp(-n / 30) : k === 2 ? Math.exp(-n / 40) : 0;
+      await db.query('insert into test_samples values ($1,$2,$3,$4,$5,$6,$7,$8,29,60)', [id, p, n, new Date(now - (360 - k * 120 - n) * 1e4).toISOString(), 900 + 120 * up + rnd() * 6, 1900 + 90 * up + rnd() * 9, 547 + 200 * up + rnd() * 8, 210 + 70 * up + rnd() * 5]);
+    }
+    if (done === 120) { await rpc(db, 'admin_test_ref', { p_session: id, p_phase: 'exposure', p_value: 0.42 }, asAdmin); await rpc(db, 'admin_test_end', { p_session: id }, asAdmin); }
+  }
+}
 console.log(`ready on http://localhost:${PORT} (${LIVE ? 'live USB readings at ' + LIVE_PLACE : 'simulated data'})`);
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };

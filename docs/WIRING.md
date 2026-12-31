@@ -25,4 +25,4 @@ Use a 5 V supply of at least 2 A. Four MQ heaters plus a fan is more than a lapt
 
 ## Sensor choice
 
-MQ-5, MQ-6 and MQ-7 are made for fuel gas, butane and carbon monoxide, not ammonia, the main poultry smell. Swapping one MQ-7 for an MQ-135 (about RM10) uses the same wiring and is the most useful single upgrade. Then change the LCD label in `updateLcd()`.
+MQ-5, MQ-6 and MQ-7 are made for fuel gas, butane and carbon monoxide, not ammonia, the main poultry smell. Swapping one MQ-7 for an MQ-135 (about RM10) uses the same wiring and is the most useful single upgrade. Put it on GPIO35 in place of MQ-7 B, choose MQ-135 for that slot on the admin page, and power it for 24 hours before testing. MQ-137 is made for ammonia but costs more.

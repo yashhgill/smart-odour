@@ -1,6 +1,6 @@
 # Smart Odour Monitor: what is built and what works
 
-Checked 21 December 2026. "Tested" means it was actually run on the real system, not only written.
+Checked 31 December 2026. "Tested" means it was actually run on the real system, not only written.
 
 ## Fix first: sensor voltage
 
@@ -10,14 +10,16 @@ The MQ modules run at 5 V and their output can rise close to 5 V, but ESP32 inpu
 
 | Part | How it was checked |
 |---|---|
-| ESP32 firmware 2.4.4 | Running on the board. Reads 4 gas sensors, temperature and humidity |
+| ESP32 firmware 2.4.5 | On the board, which has been off since 22 Dec 10:30. Reads 4 gas sensors, temperature and humidity |
 | Room Wi-Fi | Board reports connected |
 | Upload to the database | Board log: `accepted: 1, rejected: 0`. Reading seen on the live database |
 | Live website | smart-odour.pages.dev answers and shows Lekiu (Satria) online, labelled as a test sensor |
 | Test mode | Lekiu is in test mode, so bench readings do not count as campus air and do not alert the public |
-| Database rules | 25 automated tests pass |
+| Database rules | 33 automated tests pass |
+| Telegram odour alerts | 21 and 22 Dec: accepted by Telegram during real events. `/test` sends one at any time |
+| Load | 31 Dec: 50 simulated users, 95% of requests within 272 ms, none failed |
 | Admin sign-in | smartodour@gmail.com signs in, and NODE-1 is linked to Lekiu |
-| Telegram bot sign-up | Token saved and webhook connected. One person has pressed Start |
+| Telegram bot sign-up | Checked again 31 Dec: webhook connected, no error. Only one phone has pressed Start |
 | Bot security | The webhook refuses a request with the wrong secret (403) |
 | Map pins | Moved to OpenStreetMap positions and checked on satellite |
 | Update over Wi-Fi (OTA) | 14 Nov: firmware 2.3.1 replaced by 2.3.2 over Wi-Fi in 20 s; the database shows fw=2.3.2. See docs/OTA.md |
@@ -32,7 +34,9 @@ The MQ modules run at 5 V and their output can rise close to 5 V, but ESP32 inpu
 
 | Part | What is left |
 |---|---|
-| Telegram odour alert | No real alert has gone out, because test mode blocks public alerts. Test it once the sensor is at Satria |
+| Firmware 2.5.0 | Compiles and its logic tests pass. Not installed on the node yet |
+| Controlled odour test | Works with a simulated node. Needs 2.5.0 on the real node, then the boiled-egg test |
+| 72-hour availability | Running on the Mac until 3 January 2027, about 10:16 |
 | Telegram device alert | Send the `/admin` code to the bot, then unplug the board and wait for the offline message |
 | Re-learn and Restart buttons | Built and covered by database tests. Not yet pressed against the real board |
 | Real odour readings | The board is at home in Sunway, so nothing has smelled the farm yet. It is also learning that room's air for 24 hours, so it must re-learn at Satria |
@@ -52,7 +56,6 @@ The MQ modules run at 5 V and their output can rise close to 5 V, but ESP32 inpu
 - Main Cafeteria pin: Kafeteria Pelajar 1 was assumed. Ask Azira.
 - North Perimeter pin: chosen from satellite images. Ask Azira.
 - Sensor models: the firmware assumes MQ-5, MQ-6 and two MQ-7. Check the labels on the actual modules.
-- Report wording: the local report still says "Telegram channel" in several places. It should say bot.
 
 ## When the sensor moves to Satria
 

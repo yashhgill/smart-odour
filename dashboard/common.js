@@ -63,3 +63,36 @@ function hoursChart(el, rows) {
   });
   el.innerHTML = s + '</svg>';
 }
+
+// Lines over time (or over sample number) on one shared axis. series: [{ name, points: [[x, y], ...] }], x in ms or a count.
+// Each sensor keeps its colour whichever page it is on. Point at the chart to read every value at that moment.
+function lineChart(el, series, { x: [x0, x1], gap = Infinity, unit = '', digits = 2, time = true, label = '', marks = [] }) {
+  const all = series.flatMap(s => s.points.map(p => p[1]));
+  if (!all.length) { el.innerHTML = '<div class="empty">No readings in this period.</div>'; return; }
+  const W = Math.max(300, el.clientWidth || 720), H = W < 520 ? 230 : 290, L = 48, R = 12, T = marks.length ? 26 : 12, B = 28;
+  let lo = Math.min(...all), hi = Math.max(...all); const pad = (hi - lo || Math.abs(hi) * .1 || 1) * .08; lo -= pad; hi += pad;
+  const raw = (hi - lo) / 6, mag = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map(k => k * mag).find(k => k >= raw);
+  const dp = Math.max(0, -Math.floor(Math.log10(step)) + (step / mag === 2.5 ? 1 : 0)), X = v => L + (v - x0) / (x1 - x0) * (W - L - R), Y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="${esc(label)}">`;
+  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) s += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rule)"/><text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end" font-size="12" fill="var(--soft)">${v.toFixed(dp)}</text>`;
+  const n = W < 520 ? 3 : 6, multi = x1 - x0 > 1.5 * 864e5;
+  for (let k = 0; k <= n; k++) { const v = x0 + (x1 - x0) * k / n; s += `<text x="${X(v)}" y="${H - 8}" text-anchor="${k === 0 ? 'start' : k === n ? 'end' : 'middle'}" font-size="12" fill="var(--soft)">${time ? (multi ? fmtDate(v) : fmtTime(v)) : Math.round(v)}</text>`; }
+  marks.forEach(m => { s += `<line x1="${X(m.x)}" x2="${X(m.x)}" y1="${T - 8}" y2="${H - B}" stroke="var(--soft)" stroke-dasharray="3 4"/><text x="${X(m.x) + 5}" y="${T - 10}" font-size="12" fill="var(--soft)">${esc(m.text)}</text>`; });
+  series.forEach((q, i) => {
+    let d = '', last = null;
+    q.points.forEach(p => { d += `${last == null || p[0] - last > gap ? 'M' : 'L'}${X(p[0]).toFixed(1)} ${Y(p[1]).toFixed(1)}`; last = p[0]; });
+    s += `<path d="${d}" fill="none" stroke="var(--c${i + 1})" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  });
+  el.innerHTML = `<div class="legend">${series.map((q, i) => `<span><i style="background:var(--c${i + 1})"></i>${esc(q.name)}</span>`).join('')}</div><div class="lc">${s}<line class="cross" y1="${T}" y2="${H - B}" stroke="var(--soft)" visibility="hidden"/></svg><div class="tip" hidden></div></div>`;
+  const box = el.querySelector('.lc'), cross = el.querySelector('.cross'), tip = el.querySelector('.tip'), base = series.reduce((a, b) => b.points.length > a.points.length ? b : a).points;
+  box.onpointermove = e => {
+    const r = box.getBoundingClientRect(), at = x0 + ((e.clientX - r.left) / r.width * W - L) / (W - L - R) * (x1 - x0);
+    const near = base.reduce((a, b) => Math.abs(b[0] - at) < Math.abs(a[0] - at) ? b : a)[0], px = X(near) / W * r.width;
+    cross.setAttribute('x1', X(near)); cross.setAttribute('x2', X(near)); cross.setAttribute('visibility', 'visible');
+    tip.hidden = false;
+    tip.innerHTML = `<b>${time ? `${fmtDate(near)} ${fmtTime(near)}` : `Sample ${near}`}</b>` + series.map((q, i) => { const p = q.points.find(z => z[0] === near); return p ? `<span><i style="background:var(--c${i + 1})"></i>${esc(q.name)} <em>${p[1].toFixed(digits)}${unit}</em></span>` : ''; }).join('');
+    tip.style.left = Math.min(Math.max(0, px + 12), r.width - tip.offsetWidth) + 'px';
+    if (px + 12 + tip.offsetWidth > r.width) tip.style.left = Math.max(0, px - tip.offsetWidth - 12) + 'px';
+  };
+  box.onpointerleave = () => { tip.hidden = true; cross.setAttribute('visibility', 'hidden'); };
+}

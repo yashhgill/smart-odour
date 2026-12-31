@@ -21,9 +21,13 @@
       <div class="maplegend"><span><i class="k0"></i>Normal</span><span><i class="k1"></i>Noticeable</span><span><i class="k2"></i>Strong</span><span><i class="kx"></i>No data</span></div></section>
   </section>
 
+  <section class="card" id="sensors"><div class="head"><div><h2>What each sensor reads</h2><div class="note" id="snote"></div></div>
+    <div class="sctl"><select id="sloc" aria-label="Location"></select><select id="srange" aria-label="Period"><option value="24">24 hours</option><option value="168">7 days</option></select><select id="sunit" aria-label="Show as"><option value="r">Compared with clean air</option><option value="a">Raw value (ADC)</option></select></div></div>
+    <div id="schart"></div><details class="tbl"><summary>Show the numbers</summary><div class="tscroll" id="stable"></div></details></section>
+
   <section class="card tgband" id="tgband" hidden><div><h2>Get odour alerts on Telegram</h2><div class="note">Tap the button, then press Start in Telegram. No account or login needed. Send /stop any time.</div></div><a class="btn primary" id="tg2" target="_blank" rel="noopener">Get alerts on Telegram</a></section>
 
-  <section class="card"><div class="head"><h2>What the number means</h2><span class="sub">Odour Index, 0 to 100</span></div><div id="scale"></div></section>
+  <section class="card"><div class="head"><h2>What the number means</h2><span class="sub">Odour Index, 0 to 100. Provisional</span></div><div id="scale"></div></section>
 
   <section><div class="head outer"><h2>Every location</h2><span class="sub">Choose one to see its history</span></div><div class="locs" id="locs"></div></section>
 

@@ -11,6 +11,12 @@
  *   GPIO21  LCD SDA, GPIO22 LCD SCL
  *   GPIO26  Fan relay IN, held on so the fan always runs (harmless if the fan is wired straight to 5V)
  * Slots in order: MQ-5, MQ-6, MQ-7 A, MQ-7 B, the same pins as the PSM 1 prototype.
+ * Slot 4 may hold an MQ-135 instead: fit it, then choose it on the admin page (or send
+ * "SLOT4 MQ-135" over USB). The node renames the slot and learns clean air again.
+ *
+ * Controlled test: the admin page (or "TEST baseline 10 120" over USB) records a fixed number of
+ * raw samples for one phase. Normal monitoring pauses until the test ends, so a test never
+ * changes the clean-air reference or the public record.
  *
  * What it does, once a minute:
  *   read sensors -> work out Odour Index -> show on LCD -> queue -> send to Supabase
@@ -41,7 +47,7 @@
 #define CAMPUS_PASSWORD WIFI_PASSWORD
 #endif
 
-#define FIRMWARE "2.4.5"
+#define FIRMWARE "2.5.0"
 
 // ---- hardware
 const int MQ_PINS[odour::SENSORS] = {32, 33, 34, 35};
@@ -74,10 +80,29 @@ struct Reading {
   time_t t;
   float  index;
   float  r[odour::SENSORS];
+  uint16_t a10[odour::SENSORS];   // raw ADC value x 10, the average of 16 reads
   float  tempC, humidity;   // NAN when the DHT11 read failed
   bool   learning;
 };
 odour::Fifo<Reading, 720> queue;     // 720 minutes = 12 hours
+
+// ---- controlled test
+struct TestSample { time_t t; uint8_t phase; uint16_t n; uint16_t a10[odour::SENSORS]; float tempC, humidity; };
+odour::Fifo<TestSample, 400> testQueue;     // one full phase of 360, even with no network
+const char* PHASES[] = {"baseline", "exposure", "recovery"};
+const unsigned long TEST_IDLE_MS = 7200000UL;   // a forgotten test ends itself after 2 hours
+const unsigned long TEST_POLL_MS = 10000UL;     // during a test the node asks for the next step this often
+bool testOn = false;          // from the first phase until the test is ended
+long testSession = 0;         // 0 means a USB test: printed, not uploaded
+int  testPhase = -1, testDone = 0, testTotal = 0;
+unsigned long testEvery = 10000UL, tTest = 0, tTestActive = 0, tTestPoll = 0;
+
+String slotName[odour::SENSORS] = {"MQ-5", "MQ-6", "MQ-7 A", "MQ-7 B"};
+void nameSlots(const String& fourth) {
+  bool swapped = fourth == "MQ-135";
+  slotName[2] = swapped ? "MQ-7" : "MQ-7 A";
+  slotName[3] = swapped ? "MQ-135" : "MQ-7 B";
+}
 
 float baseline[odour::SENSORS] = {0, 0, 0, 0};
 float lastIndex = 0, lastTemp = NAN, lastHum = NAN, lastRatio[odour::SENSORS] = {1, 1, 1, 1};
@@ -90,11 +115,17 @@ unsigned long tSample = 0, tSend = 0, tLcd = 0, tLive = 0, tWifi = 0, tSave = 0;
 unsigned long failWait = SEND_MS;
 
 // ---- helpers
-float readVolts(int pin) {
-  uint32_t sum = 0;
-  for (int i = 0; i < 16; i++) { sum += analogRead(pin); delay(2); }
-  return (sum / 16.0f) / 4095.0f * ADC_FULL_SCALE_VOLTS * DIVIDER_GAIN;
+// Reads the four sensors in turn, 16 times over, so all four values cover the same moment.
+// The same averages feed the index, the database, the USB file and the test statistics.
+void readSensors(uint16_t a10[odour::SENSORS]) {
+  uint32_t sum[odour::SENSORS] = {0, 0, 0, 0};
+  for (int k = 0; k < 16; k++) {
+    for (int i = 0; i < odour::SENSORS; i++) sum[i] += analogRead(MQ_PINS[i]);
+    delay(8);
+  }
+  for (int i = 0; i < odour::SENSORS; i++) a10[i] = (uint16_t)(sum[i] * 10 / 16);
 }
+float voltsOf(uint16_t a10) { return a10 / 40950.0f * ADC_FULL_SCALE_VOLTS * DIVIDER_GAIN; }
 
 bool clockReady() { return time(nullptr) > 1735689600; }  // after 1 Jan 2025
 bool saveBaseline = false;    // store the clean-air reference right after the next sample
@@ -168,6 +199,15 @@ void updateLcd() {
     lcdLine(1, "Ready in " + timeLeft((WARMUP_MS - up) / 1000));
     return;
   }
+  if (testOn) {
+    bool running = testPhase >= 0 && testDone < testTotal;
+    String name = testPhase >= 0 ? String(PHASES[testPhase]) : String("Test");
+    if (name.length()) name.setCharAt(0, toupper(name[0]));
+    lcdLine(0, testPhase < 0 ? "Test mode" : name + " " + String(testDone) + "/" + String(testTotal));
+    lcdLine(1, running ? "Every " + String(testEvery / 1000) + "s, keep on"
+                       : testQueue.count() ? "To send: " + String(testQueue.count()) : "Phase finished");
+    return;
+  }
   if (!haveReading) { lcdLine(0, "First reading..."); lcdLine(1, ""); return; }
   bool learning = learnedSeconds < LEARNING_S;
   switch (lcdPage) {
@@ -186,12 +226,12 @@ void updateLcd() {
     // Sensor names, not gas names: MQ sensors react to many gases, so the screen must not
     // claim which gas is present. The farm smell is a mix, not fuel gas or carbon monoxide.
     case 3:
-      lcdLine(0, gasLine("MQ-5", lastRatio[0]));
-      lcdLine(1, gasLine("MQ-6", lastRatio[1]));
+      lcdLine(0, gasLine(slotName[0].c_str(), lastRatio[0]));
+      lcdLine(1, gasLine(slotName[1].c_str(), lastRatio[1]));
       break;
     case 4:
-      lcdLine(0, gasLine("MQ-7 A", lastRatio[2]));
-      lcdLine(1, gasLine("MQ-7 B", lastRatio[3]));
+      lcdLine(0, gasLine(slotName[2].c_str(), lastRatio[2]));
+      lcdLine(1, gasLine(slotName[3].c_str(), lastRatio[3]));
       break;
     default:
       lcdLine(0, WiFi.status() == WL_CONNECTED ? "WiFi connected" : "No WiFi");
@@ -205,10 +245,16 @@ void printLive() {
   int adc[odour::SENSORS];
   for (int i = 0; i < odour::SENSORS; i++) adc[i] = (int)analogRead(MQ_PINS[i]);
   float t = dht.readTemperature(), h = dht.readHumidity();
-  Serial.printf("LIVE fw=%s up=%lu warm=%lu adc=%d,%d,%d,%d t=%.1f h=%.0f wifi=%d clock=%d\n", FIRMWARE, millis() / 1000,
+  String names;
+  for (int i = 0; i < odour::SENSORS; i++) { if (i) names += ','; names += slotName[i]; }
+  names.replace(' ', '_');
+  Serial.printf("LIVE fw=%s up=%lu warm=%lu adc=%d,%d,%d,%d t=%.1f h=%.0f wifi=%d clock=%d sensors=%s\n", FIRMWARE, millis() / 1000,
                 millis() < WARMUP_MS ? (WARMUP_MS - millis()) / 1000 : 0UL, adc[0], adc[1], adc[2], adc[3], t, h,
-                WiFi.status() == WL_CONNECTED, clockReady());
+                WiFi.status() == WL_CONNECTED, clockReady(), names.c_str());
 }
+void startTest(long session, const String& phase, int everyS, int total);
+void stopTest();
+void setSlot4(const String& name);
 // The USB tool sends "T1793984719" so readings can be time-stamped with no internet.
 void readUsbCommands() {
   while (Serial.available()) {
@@ -217,6 +263,13 @@ void readUsbCommands() {
       struct timeval tv = { (time_t)line.substring(1).toInt(), 0 };
       if (tv.tv_sec > 1735689600) { settimeofday(&tv, nullptr); Serial.println("CLOCK set from USB"); }
     }
+    if (line.startsWith("TEST ")) {                        // TEST baseline 10 120
+      char phase[12] = ""; int every = 10, total = 120;
+      sscanf(line.c_str() + 5, "%11s %d %d", phase, &every, &total);
+      startTest(0, phase, every, total);
+    }
+    if (line.startsWith("STOP")) stopTest();
+    if (line.startsWith("SLOT4 ")) { String n = line.substring(6); n.trim(); setSlot4(n); }
     // Take the air right now as clean, without the 24 hours of learning. Use it in fresh air,
     // after the MQ sensors have been on for a while.
     if (line.startsWith("BASELINE")) {
@@ -395,6 +448,9 @@ void runCommand(JsonVariant c) {
   if (cmd == "scan") scanForAdmin();
   else if (cmd == "wifi_add") addNetwork(c["ssid"] | "", c["pass"] | "", c["now"] | false);
   else if (cmd == "wifi_forget") forgetNetwork(c["ssid"] | "");
+  else if (cmd == "test") startTest(c["session"] | 0L, c["phase"] | "", c["every"] | 10, c["n"] | 120);
+  else if (cmd == "test_stop") stopTest();
+  else if (cmd == "slot4") setSlot4(c["name"] | "");
   else if (cmd == "update") updateFrom(c["url"] | "", c["sha256"] | "", c["version"] | "");
 }
 
@@ -407,8 +463,9 @@ void takeSample() {
   float factor = odour::climateFactor(t, h, climateOk);
 
   Reading rd;
+  readSensors(rd.a10);
   for (int i = 0; i < odour::SENSORS; i++) {
-    float rs = odour::rsFromVolts(readVolts(MQ_PINS[i])) * factor;
+    float rs = odour::rsFromVolts(voltsOf(rd.a10[i])) * factor;
     baseline[i] = odour::updateBaseline(baseline[i], rs);
     rd.r[i] = odour::ratioOf(baseline[i], rs);
     lastRatio[i] = rd.r[i];
@@ -433,9 +490,57 @@ void takeSample() {
     store.putULong("learned", learnedSeconds);
   }
 
-  Serial.printf("READING index=%.1f level=%s ratios=%.2f,%.2f,%.2f,%.2f t=%.1f h=%.0f queued=%d dropped=%lu learning=%d\n",
+  Serial.printf("READING index=%.1f level=%s ratios=%.2f,%.2f,%.2f,%.2f adc=%.1f,%.1f,%.1f,%.1f t=%.1f h=%.0f queued=%d dropped=%lu learning=%d\n",
                 rd.index, odour::levelName(rd.index, noticeable, strong), rd.r[0], rd.r[1], rd.r[2], rd.r[3],
-                rd.tempC, rd.humidity, queue.count(), queue.drops(), rd.learning);
+                rd.a10[0] / 10.0, rd.a10[1] / 10.0, rd.a10[2] / 10.0, rd.a10[3] / 10.0, rd.tempC, rd.humidity, queue.count(), queue.drops(), rd.learning);
+}
+
+// ---- controlled test
+void startTest(long session, const String& phase, int everyS, int total) {
+  int p = -1;
+  for (int i = 0; i < 3; i++) if (phase == PHASES[i]) p = i;
+  if (p < 0 || everyS < 5 || everyS > 60 || total < 10 || total > 360) { Serial.println("TEST refused: check the phase, seconds and number of samples"); return; }
+  if (testQueue.count() && session != testSession) testQueue.pop(testQueue.count());
+  testOn = true; testSession = session; testPhase = p; testDone = 0; testTotal = total;
+  testEvery = everyS * 1000UL;
+  tTestActive = millis();
+  tTest = millis() - testEvery;                          // first sample now
+  store.putLong("test", session);                        // stay in test mode after a power cut
+  Serial.printf("TEST started session=%ld phase=%s every=%d of=%d\n", session, PHASES[p], everyS, total);
+}
+void stopTest() {
+  testOn = false; testPhase = -1; testDone = testTotal = 0;
+  store.remove("test");
+  tSample = millis() - SAMPLE_MS;                         // monitoring carries on straight away
+  Serial.println("TEST ended");
+}
+void setSlot4(const String& name) {
+  if (name != "MQ-135" && name != "MQ-7 B") { report("Slot 4 can be MQ-7 B or MQ-135."); return; }
+  store.putString("slot4", name);
+  nameSlots(name);
+  relearn();                                              // the old sensor's clean air means nothing to the new one
+  report("Slot 4 is now " + name + ". Learning clean air again for 24 hours.");
+}
+void takeTestSample() {
+  TestSample s;
+  readSensors(s.a10);
+  s.tempC = dht.readTemperature(); s.humidity = dht.readHumidity();
+  if (isnan(s.tempC) || isnan(s.humidity)) s.tempC = s.humidity = NAN;
+  s.t = clockReady() ? time(nullptr) : 0;
+  s.phase = testPhase; s.n = ++testDone;
+  tTestActive = millis();
+  if (testSession) testQueue.push(s);
+  Serial.printf("SAMPLE phase=%s n=%d of=%d adc=%.1f,%.1f,%.1f,%.1f t=%.1f h=%.0f\n", PHASES[testPhase], testDone, testTotal,
+                s.a10[0] / 10.0, s.a10[1] / 10.0, s.a10[2] / 10.0, s.a10[3] / 10.0, s.tempC, s.humidity);
+  if (testDone == testTotal) Serial.printf("TEST phase done phase=%s n=%d\n", PHASES[testPhase], testDone);
+}
+void runTest() {
+  if (testPhase >= 0 && testDone < testTotal && millis() - tTest >= testEvery) {
+    // Keep an even spacing; after a long upload carry on from now instead of bunching samples up.
+    tTest = millis() - tTest >= 2 * testEvery ? millis() : tTest + testEvery;
+    takeTestSample();
+  }
+  if (millis() - tTestActive > TEST_IDLE_MS) stopTest();
 }
 
 String jsonNum(float v, int dp) { return isnan(v) ? String("null") : String(v, dp); }
@@ -454,12 +559,19 @@ String buildBody(int n) {
       if (k) rows += ",";
       rows += String(rd.r[k], 2);
     }
+    rows += "],\"a\":[";
+    for (int k = 0; k < odour::SENSORS; k++) {
+      if (k) rows += ",";
+      rows += String(rd.a10[k] / 10.0, 1);
+    }
     rows += "],\"tc\":" + jsonNum(rd.tempC, 1) + ",\"h\":" + jsonNum(rd.humidity, 0) +
             ",\"l\":" + (rd.learning ? "true" : "false") + "}";
   }
   rows += "]";
   JsonDocument meta;
   meta["fw"] = FIRMWARE; meta["rssi"] = WiFi.RSSI(); meta["q"] = queue.count(); meta["ssid"] = WiFi.SSID();
+  JsonArray names = meta["sensors"].to<JsonArray>();
+  for (int k = 0; k < odour::SENSORS; k++) names.add(slotName[k]);
   JsonArray saved = meta["saved"].to<JsonArray>();
   saved.add(WIFI_SSID);
   if (String(CAMPUS_SSID) != WIFI_SSID) saved.add(CAMPUS_SSID);
@@ -517,12 +629,42 @@ void sendBatch() {
     JsonDocument doc;
     if (!deserializeJson(doc, reply) && !doc["command"].isNull()) { http.end(); runCommand(doc["command"]); if (restartAfterSend) { Serial.println("RESTART requested"); delay(200); ESP.restart(); } return; }
   } else {
-    // Back off up to 5 minutes so a cloud outage is not hammered.
-    failWait = min(failWait * 2, 300000UL);
+    // Wait a little longer after each failure, but never above 15 s: the target is to deliver
+    // again within 30 s of the network coming back.
+    failWait = min(failWait * 2, 15000UL);
     Serial.printf("send failed (%d), retry in %lus\n", code, failWait / 1000);
   }
   http.end();
   if (restartAfterSend) { Serial.println("RESTART requested"); delay(200); ESP.restart(); }
+}
+
+// Test samples go to their own table. Like readings, they leave the queue only once confirmed.
+bool sendTest() {
+  if (!testQueue.count() || WiFi.status() != WL_CONNECTED) return false;
+  int n = testQueue.count() < SEND_BATCH ? testQueue.count() : SEND_BATCH;
+  JsonDocument doc;
+  doc["p_device"] = DEVICE_ID; doc["p_key"] = DEVICE_KEY; doc["p_session"] = testSession;
+  JsonArray rows = doc["p_rows"].to<JsonArray>();
+  for (int i = 0; i < n; i++) {
+    const TestSample& s = testQueue.peek(i);
+    JsonObject o = rows.add<JsonObject>();
+    o["p"] = PHASES[s.phase]; o["n"] = s.n;
+    if (s.t) { char ts[24]; struct tm g; gmtime_r(&s.t, &g); strftime(ts, sizeof(ts), "%Y-%m-%dT%H:%M:%SZ", &g); o["t"] = ts; }
+    JsonArray a = o["a"].to<JsonArray>();
+    for (int k = 0; k < odour::SENSORS; k++) a.add(serialized(String(s.a10[k] / 10.0, 1)));
+    if (!isnan(s.tempC)) { o["tc"] = serialized(String(s.tempC, 1)); o["h"] = serialized(String(s.humidity, 0)); }
+  }
+  String body; serializeJson(doc, body);
+  WiFiClientSecure tls; tls.setInsecure();
+  HTTPClient http; http.setTimeout(5000);
+  http.begin(tls, String("https://") + SUPABASE_HOST + "/rest/v1/rpc/ingest_test");
+  http.addHeader("Content-Type", "application/json"); http.addHeader("apikey", SUPABASE_ANON);
+  int code = http.POST(body);
+  // 400 means this test no longer exists, so its samples can never be accepted.
+  if (code == 200 || code == 400) testQueue.pop(n);
+  Serial.printf("test upload %d samples: %d\n", n, code);
+  http.end();
+  return code == 200;
 }
 
 void setup() {
@@ -541,6 +683,10 @@ void setup() {
   store.getBytes("base", baseline, sizeof(baseline));
   learnedSeconds = store.getULong("learned", 0);
   loadNets();
+  nameSlots(store.getString("slot4", "MQ-7 B"));
+  testSession = store.getLong("test", 0);
+  testOn = store.isKey("test");
+  tTestActive = millis();
 
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(true);
@@ -558,7 +704,10 @@ void loop() {
   if (now - tLcdInit >= LCD_REINIT_MS) { tLcdInit = now; lcdStart(); }
   if (now - tLcd >= LCD_MS) { tLcd = now; updateLcd(); }
   fanOn();                      // the fan always runs
-  if (now >= WARMUP_MS && now - tSample >= SAMPLE_MS) { tSample = now; takeSample(); }   // first sample right after warm-up
+  if (testOn && now >= WARMUP_MS) runTest();
+  if (!testOn && now >= WARMUP_MS && now - tSample >= SAMPLE_MS) { tSample = now; takeSample(); }   // first sample right after warm-up
+  if (testOn && now - tTestPoll >= TEST_POLL_MS) { tTestPoll = now; forceSend = true; sendTest(); }
+  else if (!testOn && testQueue.count() && now - tTestPoll >= SEND_MS) { tTestPoll = now; sendTest(); }
   if (now - tSend >= failWait) { tSend = now; sendBatch(); }
   delay(20);
 }

@@ -48,3 +48,16 @@ Next: report still says Telegram channel, 174 x 147 x 78 mm box, dividers fitted
 - The printed box matches the 174 x 147 x 78 mm design, judged from photos (LCD window and screw spacing).
 - Next: Azira fills the yellow notes (field results, dates, prices), dividers, MQ-137, field test.
 - Website: "Can you smell it now?" now starts on a location with a working sensor (Lekiu today) instead of the first in the list. Put live with wrangler. Cloudflare Pages also builds from GitHub: a push to `main` replaces the live site, so keep `main` current.
+
+## Azira's testing request (2026-12-31)
+Asked: check the Telegram bot, follow Panduan_Ujian_SOMP_Azira.pdf with the testing spreadsheet, rewrite the report to BITA_PSM_Writing_Guide_2026 v7.
+
+- **Telegram bot:** no fault found. Only one phone had pressed Start, and the node has been off since 22 Dec 10:30, so there was nothing to send. Added `/test`, a "sensor off since" line in `/status`, and a switch to pause public odour alerts (still ON).
+- **Controlled test:** `supabase/06_test_sessions.sql` is live in the database. The admin page has a new Controlled test tab (baseline, exposure, recovery, 120 samples each, mean/SD/CV) and the public page a chart of each sensor. Both are only live after a push to `main`.
+- **Firmware 2.5.0:** raw values, controlled test, retry wait at most 15 s. Compiles and passes the logic tests. **Not on the node, not tested on hardware.**
+- **USB route:** `tools/usb_node.py --test NAME --every 10 --samples 120` records a test without the website.
+- **Report (local, git-ignored):** `report/build_v7.py` + `content_v7.py` build `Smart Odour Monitoring Platform (31 Dec).docx`. Refresh fields in Word, then run the builder twice so appendix page numbers settle. Yellow notes mark every result not yet measured. `report/Azira Testing Workbook.xlsx` is ready to fill; its EXAMPLE sheet is not this project's data.
+- **Measured:** delivery 99.93% (9 to 16 Nov), 94.2% if the 25 h outage before it is counted; no duplicates; p95 272 ms at 50 users. The index was 30 or more for 22.2% of the time away from the farm, so 30/60 give false events. MQ-7 B drifted from 1.09 to 1.77.
+- **Running:** `tools/probe.py` on the Mac since 31 Dec 10:16 MYT, 72 h, ends 3 Jan 2027 about 10:16. Output `tools/out/availability.csv`. The Mac must stay awake and online; sleep leaves gaps.
+
+Next: power the node, install 2.5.0, fit the MQ-135 on GPIO35 and warm it 24 h, recovery test x5, boiled-egg test x3, 30 smell reports, user test, prices and print time, then fill the yellow notes. Never fill in results that were not measured. Clear the sample rows (`select private.clear_sample();`) before the field evaluation.

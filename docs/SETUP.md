@@ -47,7 +47,7 @@ The first reading comes after the 5-minute warm-up, then one a minute. Levels me
 ## 2. Database (Supabase, free)
 
 1. Create a project at supabase.com, region Singapore.
-2. In the SQL editor run `supabase/01_schema.sql`, `02_functions.sql`, `03_jobs.sql`, in order.
+2. In the SQL editor run `supabase/01_schema.sql`, `02_functions.sql`, `03_jobs.sql`, `04_bot_and_control.sql`, `05_wifi_and_updates.sql` and `06_test_sessions.sql`, in order.
 3. Authentication > Users > Add user. Copy its ID and run `insert into public.app_admins values ('USER-ID');`
 
 ## 3. Dashboard
@@ -61,6 +61,20 @@ The first reading comes after the 5-minute warm-up, then one a minute. Levels me
 1. On the admin page add device `NODE-1` and copy the key. It is shown once.
 2. Fill in `firmware/odour_node/secrets.h`: 2.4 GHz WiFi, project host, publishable key, device ID and key. Campus WiFi with a login page won't work, so use a hotspot or 4G router.
 3. Upload again as above. The LCD should say `WiFi connected`, and the location goes live on the dashboard.
+
+## Controlled odour test
+
+Needs firmware 2.5.0 and a node that has been powered for 24 hours.
+
+1. On the admin page open **Controlled test**. Enter a name, 10 seconds and 120 samples, then start the baseline in clean air.
+2. At 120 of 120, place the odour source and start exposure. Remove it and start recovery. Each phase takes 20 minutes.
+3. Enter the reference meter reading in each phase, end the test and download the CSV files.
+
+During a test the node stops normal monitoring and sends no public alert. Without the website, use `python3 tools/usb_node.py --test NAME --every 10 --samples 120` over USB.
+
+## Check the Telegram bot
+
+Open the bot, press **Start**, then send `/test`. A test alert should arrive. If the node is off there are no odour alerts to send; `/status` says how long it has been off.
 
 ## Wireless updates (OTA)
 

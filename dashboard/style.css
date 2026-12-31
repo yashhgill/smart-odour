@@ -79,3 +79,14 @@ select,input{background:var(--field);border:1px solid var(--rule);border-radius:
 @media print{:root,:root[data-theme=dark]{--glass:#fff;--ink:#000;--soft:#444;--ground:#fff;--shadow:none;--line:#fff;--rule:#ccc;--step:#eee;color-scheme:light}html,body{background:#fff}body::before,.bar,.tabs,.noprint{display:none!important}.card{border:0;padding:0 0 14px;break-inside:avoid;-webkit-backdrop-filter:none;backdrop-filter:none}.wrap{max-width:none;padding:0}}
 
 .wk .kpi b{font-size:19px;overflow-wrap:anywhere}@media(min-width:861px){.wk{grid-template-columns:repeat(4,1fr)}}
+
+/* The four sensors: one fixed colour each, stepped for light and dark. */
+:root{--c1:#257de0;--c2:#f47230;--c3:#00b894;--c4:#6a4ce2}:root[data-theme=dark]{--c1:#338ced;--c2:#e76624;--c3:#00a888;--c4:#9887ef}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--c1:#338ced;--c2:#e76624;--c3:#00a888;--c4:#9887ef}}
+.lc{position:relative;margin-top:8px;touch-action:pan-y}.lc svg{display:block}.legend i{vertical-align:-1px}
+.tip{position:absolute;top:14px;pointer-events:none;background:var(--menu);border:1px solid var(--rule);border-radius:var(--r2);padding:8px 11px;font-size:13px;display:grid;gap:3px;white-space:nowrap;box-shadow:var(--shadow)}.tip[hidden]{display:none}
+.tip i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px}.tip em{font-style:normal;font-weight:600;margin-left:6px}
+.sctl{display:flex;gap:8px;flex-wrap:wrap}details.tbl{margin-top:10px}details.tbl summary{cursor:pointer;color:var(--soft);font-size:13.5px}
+.big{font-size:44px;font-weight:600;letter-spacing:-.02em;line-height:1.1}.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+.step{border:1px solid var(--rule);border-radius:var(--r2);padding:12px 14px;display:grid;gap:8px;align-content:start}.step.now{border-color:var(--action);border-width:2px}.meter{height:8px;border-radius:999px;background:var(--dot-off);overflow:hidden}.meter i{display:block;height:100%;background:var(--action)}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}.fgrid input{width:100%}@media(max-width:600px){.steps{grid-template-columns:1fr}}

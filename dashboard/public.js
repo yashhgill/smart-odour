@@ -108,6 +108,12 @@ async function loadStatus() {
   scale(settings);
   trends = await Promise.all(locs.map(l => l.has_device || l.recorded_at ? rpc('get_trend', { p_location: l.id, p_hours: 24 }) : []));
   paint();
+  const sl = $('#sloc'), was = sl.value;
+  sl.innerHTML = locs.filter(l => l.has_device || l.recorded_at).map(l => `<option value="${l.id}">${esc(l.name)}</option>`).join('');
+  // Start on the sensor that reported last.
+  const newest = locs.filter(l => l.recorded_at).sort((a, b) => new Date(b.recorded_at) - new Date(a.recorded_at))[0];
+  sl.value = was || (newest ? newest.id : '');
+  loadSensors();
   const rl = $('#rloc'), keep = rl.value;
   rl.innerHTML = locs.map(l => `<option value="${l.id}">${esc(l.name)}</option>`).join('');
   // Start on a place with a working sensor, so a report can be compared with a reading.
@@ -116,6 +122,22 @@ async function loadStatus() {
   $('#foot').textContent = 'The Odour Index compares each gas sensor with its own clean-air reading. It shows relative change and is not a certified gas measurement. The glow on the map shows the reading at that sensor, not how far the smell has spread. Map positions are approximate. '
     + (settings.calibrated ? 'Levels are calibrated against smell reports from people on campus.' : 'Level thresholds are provisional until enough smell reports have been collected.');
 }
+// The average of each sensor over time, on one shared scale. If the sensor is off, its last readings are shown and dated.
+async function loadSensors() {
+  const id = Number($('#sloc').value), hours = Number($('#srange').value), unit = $('#sunit').value, l = locs.find(x => x.id === id);
+  if (!l || !l.recorded_at) { $('#schart').innerHTML = '<div class="empty">No sensor has reported yet.</div>'; return; }
+  const end = l.online ? Date.now() : new Date(l.recorded_at).getTime() + 6e4, from = end - hours * 36e5, bucket = hours > 24 ? 3600 : 600;
+  let d;
+  try { d = await rpc('get_sensor_trend', { p_location: id, p_from: new Date(from).toISOString(), p_to: new Date(end).toISOString(), p_bucket_s: bucket }); }
+  catch { $('#sensors').hidden = true; return; }
+  const names = d.sensors || [], rows = d.rows, series = names.map((name, i) => ({ name, points: rows.filter(r => r[unit][i] != null).map(r => [new Date(r.t).getTime(), Number(r[unit][i])]) }));
+  const per = d.bucket_s >= 3600 ? `${Math.round(d.bucket_s / 3600)}-hour` : `${Math.round(d.bucket_s / 60)}-minute`;
+  $('#snote').textContent = `${d.sample ? 'Sample data, not measured here. ' : ''}${per} average of each sensor. ${unit === 'r' ? '1.0 is clean air at this spot; 2.0 is twice the response.' : 'Raw value from 0 to 4095, before any correction.'} ${l.online ? '' : `This sensor is switched off. These are its last readings, up to ${fmtDate(l.recorded_at)} ${fmtTime(l.recorded_at)}.`}`;
+  if (unit === 'a' && !series.some(s => s.points.length)) { $('#schart').innerHTML = '<div class="empty">Raw values are stored from firmware 2.5.0 onwards. There are none for this period.</div>'; $('#stable').innerHTML = ''; return; }
+  lineChart($('#schart'), series, { x: [from, end], gap: d.bucket_s * 2500, unit: unit === 'r' ? '×' : '', digits: unit === 'r' ? 2 : 0, label: `Average of ${names.join(', ')} over ${hours} hours` });
+  $('#stable').innerHTML = `<table><thead><tr><th>Time</th>${names.map(n => `<th class="num">${esc(n)}</th>`).join('')}<th class="num">°C</th><th class="num">Humidity</th><th class="num">Readings</th></tr></thead><tbody>${[...rows].reverse().slice(0, 200).map(r => `<tr><td>${fmtDate(r.t)} ${fmtTime(r.t)}</td>${r[unit].map(v => `<td class="num">${v == null ? '–' : Number(v).toFixed(unit === 'r' ? 2 : 0)}</td>`).join('')}<td class="num">${r.tc ?? '–'}</td><td class="num">${r.h ?? '–'}</td><td class="num">${r.n}</td></tr>`).join('')}</tbody></table>`;
+}
+['#sloc', '#srange', '#sunit'].forEach(s => { $(s).onchange = loadSensors; });
 // A 24-hour clock with midnight at the top. Each wedge is one hour; longer means more odour.
 function clockChart(el, rows) {
   const mins = r => Number(r.noticeable_min) + Number(r.strong_min), total = rows.reduce((n, r) => n + mins(r), 0);

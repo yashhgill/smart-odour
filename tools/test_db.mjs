@@ -304,3 +304,85 @@ test('firmware updates only come from the project storage, with a checksum', asy
   await rpc(db, 'admin_device_command', { p_device: 'NODE-1', p_command: { cmd: 'update', url, sha256: sha, version: '2.4.0' } }, asAdmin);
   assert.equal((await send([row(1, 5)])).command.cmd, 'update');
 });
+
+test('raw values and sensor names are stored, and a swap never mixes two sensors in one average', async () => {
+  await reset();
+  await send([row(3, 5, { a: [900, 1900, 547, 210] }), row(2, 5, { a: [902, 1904, 549, 212] })]);
+  const from = iso(10), to = iso(-1);
+  let t = await rpc(db, 'get_sensor_trend', { p_location: loc, p_from: from, p_to: to, p_bucket_s: 3600 });
+  assert.equal(t.sensors[3], 'MQ-7 B');
+  assert.equal(t.rows.reduce((n, r) => n + r.n, 0), 2);
+  assert.ok(t.rows[0].a[0] >= 900 && t.rows[0].a[0] <= 902); assert.equal(t.rows[0].r[0], 1.1);
+  await rpc(db, 'ingest', { p_device: 'NODE-1', p_key: KEY, p_rows: [], p_meta: { sensors: ['MQ-5', 'MQ-6', 'MQ-7', 'MQ-135'] } });
+  t = await rpc(db, 'get_sensor_trend', { p_location: loc, p_from: from, p_to: to });
+  assert.equal(t.sensors[3], 'MQ-135'); assert.equal(t.rows.length, 0);
+  await db.exec(`update devices set sensors = default, sensors_since = null`);
+});
+
+test('a controlled test records three phases apart from public data, and matches Excel statistics', async () => {
+  await reset();
+  await assert.rejects(rpc(db, 'admin_test_start', { p_device: 'NODE-1', p_name: 'Egg' }), e => e.code !== undefined);
+  const id = await rpc(db, 'admin_test_start', { p_device: 'NODE-1', p_name: 'Egg', p_interval: 10, p_samples: 120, p_distance: 10, p_notes: 'boiled', p_ref_label: 'TVOC', p_ref_unit: 'mg/m3' }, asAdmin);
+  await assert.rejects(rpc(db, 'admin_test_start', { p_device: 'NODE-1', p_name: 'Two' }, asAdmin), e => e.code === 'PT400');
+  assert.deepEqual((await send([row(1, 5)])).command, { cmd: 'test', session: id, phase: 'baseline', every: 10, n: 120 });
+  assert.equal((await q1(`select test_mode t from locations where id = ${loc}`))[0].t, true);
+  // Ten sample values; the expected SD divides by n - 1, as STDEV.S does in Excel.
+  const v = [138, 138, 140, 138, 139, 138, 139, 140, 139, 139];
+  const rows = v.map((x, i) => ({ p: 'baseline', n: i + 1, t: iso(5), a: [x, 200, 0, 4095], tc: 29, h: 60 }));
+  const sendT = (r, k = KEY) => rpc(db, 'ingest_test', { p_device: 'NODE-1', p_key: k, p_session: id, p_rows: r });
+  await assert.rejects(sendT(rows, 'bad'), e => e.code === 'PT401');
+  assert.equal((await sendT(rows)).accepted, 10);
+  assert.equal((await sendT(rows)).accepted, 0);                                     // a resend adds nothing
+  assert.equal((await sendT([{ p: 'baseline', n: 121, a: [1, 1, 1, 1] }, { p: 'baseline', n: 11, a: [5000, 1, 1, 1] }])).accepted, 0);
+  const s = (await rpc(db, 'admin_test', { p_session: id }, asAdmin)).stats.baseline;
+  assert.equal(s[0].n, 10); assert.equal(s[0].mean, 138.8);
+  const mean = v.reduce((a, b) => a + b) / 10, sd = Math.sqrt(v.reduce((a, b) => a + (b - mean) ** 2, 0) / 9);
+  assert.ok(Math.abs(s[0].sd - sd) < 1e-4); assert.ok(Math.abs(s[0].cv - 100 * sd / mean) < 1e-4);
+  assert.equal(s[2].cv, null); assert.equal(s[3].stuck, true); assert.equal(s[1].stuck, false);
+  await assert.rejects(rpc(db, 'admin_test_phase', { p_session: id, p_phase: 'baseline' }, asAdmin), e => e.code === 'PT400');
+  await rpc(db, 'admin_test_phase', { p_session: id, p_phase: 'exposure' }, asAdmin);
+  assert.equal((await send([row(0, 5)])).command.phase, 'exposure');
+  await rpc(db, 'admin_test_ref', { p_session: id, p_phase: 'exposure', p_value: 0.42 }, asAdmin);
+  await rpc(db, 'admin_test_end', { p_session: id }, asAdmin);
+  assert.equal((await q1(`select test_mode t from locations where id = ${loc}`))[0].t, false);
+  assert.equal((await rpc(db, 'admin_test', { p_session: id }, asAdmin)).refs.length, 1);
+  assert.equal((await q1('select count(*)::int c from readings'))[0].c, 2);          // only the two monitoring rows
+  await db.exec('delete from test_sessions; update devices set pending_command = null');
+});
+
+test('an odour during a controlled test never alerts the public', async () => {
+  await reset();
+  await db.exec(`insert into private.config values ('telegram_token','T') on conflict (key) do nothing; insert into telegram_subscribers (chat_id) values (77) on conflict do nothing`);
+  const id = await rpc(db, 'admin_test_start', { p_device: 'NODE-1', p_name: 'Egg' }, asAdmin);
+  for (let m = 6; m >= 0; m--) await send([row(m, 80)]);
+  assert.equal((await q1(`select count(*)::int c from alerts where audience = 'public' and status = 'sent'`))[0].c, 0);
+  await rpc(db, 'admin_test_end', { p_session: id }, asAdmin);
+  await db.exec('delete from test_sessions; delete from telegram_subscribers; update devices set pending_command = null');
+});
+
+test('the bot can send a phone a test alert, and says since when a sensor is off', async () => {
+  await reset();
+  await db.exec(`insert into private.config values ('telegram_token','T'), ('telegram_webhook_secret','S')`);
+  const say = text => rpc(db, 'telegram_update', { p_secret: 'S', p_update: { message: { text, chat: { id: 55, type: 'private' } } } });
+  await assert.rejects(rpc(db, 'telegram_update', { p_secret: 'no', p_update: {} }), e => e.code === 'PT401');
+  assert.match((await say('/test')).text, /not subscribed yet/);
+  assert.match((await q1('select body from net.sent'))[0].body.text, /^TEST ONLY/);
+  await say('/start');
+  assert.match((await say('/test')).text, /You are subscribed/);
+  await db.exec(`update devices set last_seen = now() - interval '1 day' where id = 'NODE-1'`);
+  assert.match((await say('/status')).text, /switched off since/);
+  assert.match((await say('hello')).text, /\/test/);
+  await db.exec('delete from telegram_subscribers');
+});
+
+test('odour alerts can be paused while device alerts still go out', async () => {
+  await reset();
+  await db.exec(`insert into private.config values ('telegram_token','T'); insert into telegram_subscribers (chat_id, is_admin) values (9, true)`);
+  const push = () => db.exec(`select private.queue_alert('strong', 'public', ${loc}, null, 'pub'); select private.queue_alert('offline', 'admin', ${loc}, null, 'adm'); select private.flush_alerts();`);
+  await assert.rejects(rpc(db, 'admin_set_odour_alerts', { p_on: false }), e => e.code !== undefined);
+  await rpc(db, 'admin_set_odour_alerts', { p_on: false }, asAdmin); await push();
+  assert.deepEqual((await q1(`select body->>'text' t from net.sent`)).map(x => x.t), ['adm']);
+  await rpc(db, 'admin_set_odour_alerts', { p_on: true }, asAdmin); await push();
+  assert.deepEqual((await q1(`select body->>'text' t from net.sent`)).map(x => x.t), ['adm', 'pub', 'adm']);
+  await db.exec('delete from telegram_subscribers');
+});

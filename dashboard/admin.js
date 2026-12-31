@@ -34,10 +34,10 @@ async function boot() {
 $('#out').onclick = () => { try { sessionStorage.removeItem('odour_token'); } catch {} showLogin(); };
 
 function render() {
-  const tabs = [['report', 'Reports'], ['locations', 'Locations and devices'], ['calibrate', 'Calibration'], ['reliability', 'Reliability'], ['wifi', 'Wi-Fi and updates'], ['alerts', 'Alerts']];
+  const tabs = [['report', 'Reports'], ['locations', 'Locations and devices'], ['tests', 'Controlled test'], ['calibrate', 'Calibration'], ['reliability', 'Reliability'], ['wifi', 'Wi-Fi and updates'], ['alerts', 'Alerts']];
   app.innerHTML = `<nav class="tabs noprint">${tabs.map(([k, l]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</nav><div id="view" style="display:grid;gap:14px"></div>`;
   app.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { tab = b.dataset.t; render(); });
-  ({ report, locations, calibrate, reliability, wifi, alerts })[tab]();
+  ({ report, locations, tests, calibrate, reliability, wifi, alerts })[tab]();
 }
 const locOpts = (sel, all) => (all ? '<option value="">All locations</option>' : '') + data.locations.map(l => `<option value="${l.id}" ${sel === l.id ? 'selected' : ''}>${esc(l.name)}</option>`).join('');
 const num = v => v === '' || v == null ? null : Number(v);
@@ -85,7 +85,7 @@ function locations() {
     <div class="tscroll"><table><thead><tr><th>Name</th><th>Type</th><th>Shown</th><th>Test mode</th><th></th></tr></thead><tbody>${data.locations.map(l => `<tr><td>${esc(l.name)}</td><td>${esc(l.kind)}</td><td>${l.active ? 'Yes' : 'No'}</td><td><button class="btn" data-test="${l.id}" title="Use while the sensor is not at this location yet. The site labels it and sends no public alerts.">${l.test_mode ? 'On, turn off' : 'Off, turn on'}</button>${l.test_mode ? ` <button class="btn" data-clear="${l.id}">Clear test readings</button>` : ''}</td><td class="num"><button class="btn" data-tog="${l.id}">${l.active ? 'Hide' : 'Show'}</button></td></tr>`).join('')}</tbody></table></div>
     <form class="row" id="nl" style="margin-top:12px"><input id="nn" placeholder="New location" required aria-label="New location name"><select id="nk" aria-label="Type"><option value="residence">Residence</option><option value="farm">Farm</option><option value="other">Other</option></select><button class="btn primary">Add</button></form></section>
     <section class="card"><div class="head"><h2>Devices</h2></div>
-    <div class="tscroll"><table><thead><tr><th>Device</th><th>Placed at</th><th>Last seen</th><th class="num">Signal</th><th class="num">Queued</th><th></th></tr></thead><tbody>${data.devices.map(d => `<tr><td>${esc(d.id)}<br><span class="sub">${esc(d.firmware || '')}</span></td><td><select data-mv="${esc(d.id)}" aria-label="Location of ${esc(d.id)}">${locOpts(d.location_id)}</select></td><td>${d.last_seen ? fmtDate(d.last_seen) + ' ' + fmtTime(d.last_seen) : 'Never'}</td><td class="num">${d.rssi ?? '–'}</td><td class="num">${d.queued ?? '–'}</td><td class="num"><button class="btn" data-rot="${esc(d.id)}">New key</button> <button class="btn" data-cmd="${esc(d.id)}|relearn">Re-learn</button> <button class="btn" data-cmd="${esc(d.id)}|restart">Restart</button>${d.pending_command ? `<br><span class="sub">${esc(d.pending_command)} sent, waiting for the sensor</span>` : ''}</td></tr>`).join('') || '<tr><td colspan="6">No devices yet</td></tr>'}</tbody></table></div>
+    <div class="tscroll"><table><thead><tr><th>Device</th><th>Placed at</th><th>Last seen</th><th class="num">Signal</th><th class="num">Queued</th><th></th></tr></thead><tbody>${data.devices.map(d => `<tr><td>${esc(d.id)}<br><span class="sub">${esc(d.firmware || '')}</span></td><td><select data-mv="${esc(d.id)}" aria-label="Location of ${esc(d.id)}">${locOpts(d.location_id)}</select></td><td>${d.last_seen ? fmtDate(d.last_seen) + ' ' + fmtTime(d.last_seen) : 'Never'}</td><td class="num">${d.rssi ?? '–'}</td><td class="num">${d.queued ?? '–'}</td><td class="num"><button class="btn" data-rot="${esc(d.id)}">New key</button> <button class="btn" data-cmd="${esc(d.id)}|relearn">Re-learn</button> <button class="btn" data-cmd="${esc(d.id)}|restart">Restart</button> <button class="btn" data-s4="${esc(d.id)}">Change slot 4</button>${d.pending_command ? `<br><span class="sub">${esc(d.pending_command)} sent, waiting for the sensor</span>` : ''}</td></tr>`).join('') || '<tr><td colspan="6">No devices yet</td></tr>'}</tbody></table></div>
     <form class="row" id="nd" style="margin-top:12px"><input id="di" placeholder="NODE-1" required aria-label="Device name"><select id="dl" aria-label="Location">${locOpts()}</select><button class="btn primary">Add device</button></form>
     <div id="keybox" style="margin-top:10px"></div></section></div>`;
   placePicker();
@@ -97,8 +97,63 @@ function locations() {
   app.querySelectorAll('[data-test]').forEach(b => b.onclick = async () => { const l = data.locations.find(x => x.id === Number(b.dataset.test)); await rpc('admin_set_test_mode', { p_location: l.id, p_on: !l.test_mode }, true); await refresh(); render(); });
   app.querySelectorAll('[data-clear]').forEach(b => b.onclick = async () => { const l = data.locations.find(x => x.id === Number(b.dataset.clear)); if (!confirm(`Delete all readings and events for ${l.name}? This cannot be undone.`)) return; const n = await rpc('admin_clear_test_data', { p_location: l.id }, true); alert(`Deleted ${n} readings.`); });
   app.querySelectorAll('[data-cmd]').forEach(b => b.onclick = async () => { const [id, cmd] = b.dataset.cmd.split('|'); const ask = cmd === 'relearn' ? `Make ${id} learn clean air again? It shows no levels for 24 hours. Do this once it is at its real location.` : `Restart ${id}? It warms up again for 1 minute.`; if (!confirm(ask)) return; await rpc('admin_send_command', { p_device: id, p_command: cmd }, true); await refresh(); render(); });
+  app.querySelectorAll('[data-s4]').forEach(b => b.onclick = async () => {
+    const id = b.dataset.s4, to = confirm(`Is an MQ-135 now fitted in slot 4 (GPIO35) of ${id}?\n\nOK: yes, name it MQ-135.\nCancel: no.`) ? 'MQ-135' : confirm(`Name slot 4 of ${id} MQ-7 B again?`) ? 'MQ-7 B' : null;
+    if (!to) return;
+    await rpc('admin_set_slot4', { p_device: id, p_name: to }, true); await refresh(); render();
+  });
   app.querySelectorAll('[data-mv]').forEach(s => s.onchange = async () => { await rpc('admin_save_device', { p_id: s.dataset.mv, p_location: Number(s.value) }, true); await refresh(); render(); });
   app.querySelectorAll('[data-rot]').forEach(b => b.onclick = async () => { const d = data.devices.find(x => x.id === b.dataset.rot); if (!confirm(`Create a new key for ${d.id}? The node stops sending until it is updated.`)) return; showKey(await rpc('admin_save_device', { p_id: d.id, p_location: d.location_id, p_rotate: true }, true)); });
+}
+// ---------- controlled test: baseline, exposure, recovery. Kept apart from the public record.
+const PHASES = [['baseline', 'Baseline', 'Clean air. Keep the egg away.'], ['exposure', 'Exposure', 'Egg at the measured distance.'], ['recovery', 'Recovery', 'Egg taken away.']];
+const stability = cv => cv == null ? 'Not defined' : cv < 5 ? 'Very stable' : cv <= 10 ? 'Moderate' : 'Unstable';
+let testOpen = null;
+async function tests() {
+  const list = await rpc('admin_tests', {}, true), open = list.find(t => !t.ended_at);
+  if (tab !== 'tests') return;
+  const id = testOpen || (open || list[0] || {}).id, t = id ? await rpc('admin_test', { p_session: id }, true) : null;
+  if (tab !== 'tests') return;
+  const devs = data.devices.filter(d => !d.id.startsWith('SAMPLE-')), total = t ? t.samples : 120, count = p => t ? t.rows.filter(r => r.p === p).length : 0;
+  $('#view').innerHTML = (open ? '' : `<section class="card"><div class="head"><h2>New test</h2><span class="sub">Three phases, the same number of samples in each</span></div>
+    <form id="tf"><div class="fgrid"><label>Sensor<select id="td">${devs.map(d => `<option>${esc(d.id)}</option>`).join('')}</select></label><label>Name<input id="tn" required maxlength="60" placeholder="Boiled egg 1"></label>
+      <label>Seconds between samples<input id="ti" type="number" min="5" max="60" value="10"></label><label>Samples in each phase<input id="tc" type="number" min="10" max="360" value="120"></label>
+      <label>Distance (cm)<input id="tx" type="number" min="0" step="0.5"></label><label>Egg and conditions<input id="to" maxlength="500" placeholder="Age, boiled when, room, fan on"></label>
+      <label>Reference channel<input id="tr" maxlength="20" placeholder="TVOC"></label><label>Reference unit<input id="tu" maxlength="12" placeholder="mg/m³"></label></div>
+      <div class="row" style="margin-top:12px"><button class="btn primary">Start with baseline</button><span class="note" id="tm" role="status"></span></div></form>
+    <p class="sub">Let the sensors run for at least 24 hours beforehand, with the fan on the whole time. Public alerts for this location are off until you end the test. The sensor needs firmware 2.5.0.</p></section>`)
+    + (t ? `<section class="card"><div class="head"><div><h2>${esc(t.name)}</h2><div class="sub">${esc(t.device_id)}, ${fmtDate(t.created_at)} ${fmtTime(t.created_at)}. ${t.samples} samples a phase, ${t.interval_s} seconds apart${t.distance_cm != null ? `, ${t.distance_cm} cm` : ''}. ${esc(t.notes || '')}</div></div>
+      <div class="row">${list.length > 1 ? `<select id="tp" aria-label="Test">${list.map(x => `<option value="${x.id}" ${x.id === t.id ? 'selected' : ''}>${esc(x.name)}, ${fmtDate(x.created_at)}</option>`).join('')}</select>` : ''}<button class="btn" id="tcsv">Samples CSV</button><button class="btn" id="tstat">Statistics CSV</button>${t.ended_at ? '' : '<button class="btn" id="tend">End test</button>'}</div></div>
+      <div class="steps">${PHASES.map(([p, l, h]) => { const n = count(p), now = !t.ended_at && t.phase === p && n < total;
+        return `<div class="step ${now ? 'now' : ''}"><b>${l}</b><span class="big">${n}<span class="sub"> / ${total}</span></span><div class="meter"><i style="width:${n / total * 100}%"></i></div><span class="note">${n >= total ? 'Finished' : now ? (n ? 'Recording' : 'Waiting for the sensor') : h}</span>${!t.ended_at && !n && t.phase !== p ? `<button class="btn" data-ph="${p}">Start ${l.toLowerCase()}</button>` : ''}</div>`; }).join('')}</div>
+      <h2 style="margin:18px 0 8px">Change from each sensor's baseline mean (%)</h2><div id="tch"></div></section>
+    <section class="card"><h2 style="margin-bottom:8px">Statistics</h2><div class="tscroll"><table><thead><tr><th>Phase</th><th>Sensor</th><th class="num">Samples</th><th class="num">Mean</th><th class="num">SD</th><th class="num">CV</th><th style="padding-left:18px">Stability</th><th class="num">Change from baseline</th></tr></thead><tbody>${statRows(t).map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td class="num">${r[2]}</td><td class="num">${r[3]}</td><td class="num">${r[4]}</td><td class="num">${r[5] === '' ? 'n/a' : r[5] + '%'}</td><td style="padding-left:18px">${r[6]}</td><td class="num">${r[7] === '' ? '–' : r[7] + '%'}</td></tr>`).join('') || '<tr><td colspan="8">No samples yet</td></tr>'}</tbody></table></div>
+      <p class="sub">Values are raw ADC, 0 to 4095. SD is the sample standard deviation (n − 1). CV below 5% is very stable, 5 to 10% moderate, above 10% unstable. A sensor stuck at 0 or 4095 is marked, because it looks stable but is not measuring.</p></section>
+    <section class="card"><div class="head"><h2>Reference meter</h2><span class="sub">${esc(t.ref_label || 'Channel not named')}${t.ref_unit ? `, ${esc(t.ref_unit)}` : ''}</span></div>
+      ${t.ended_at ? '' : `<form class="row" id="rf"><label>Phase<select id="rp">${PHASES.map(([p, l]) => `<option value="${p}" ${t.phase === p ? 'selected' : ''}>${l}</option>`).join('')}</select></label><label>Reading<input id="rv" type="number" step="any" required></label><button class="btn primary">Save reading</button></form>`}
+      <div class="tscroll"><table><thead><tr><th>Time</th><th>Phase</th><th class="num">Reading</th></tr></thead><tbody>${t.refs.map(r => `<tr><td>${fmtTime(r.t)}</td><td>${esc(r.p)}</td><td class="num">${r.v}</td></tr>`).join('') || '<tr><td colspan="3">No readings yet</td></tr>'}</tbody></table></div></section>` : '');
+  if (t && t.rows.length) {
+    const at = r => PHASES.findIndex(p => p[0] === r.p) * total + r.n, base = t.stats.baseline;
+    // Raw values sit far apart, so the lines show the change from each sensor's own baseline mean.
+    if (base) lineChart($('#tch'), t.sensors.map((name, i) => ({ name, points: base[i].mean > 0 ? t.rows.map(r => [at(r), 100 * (r.a[i] - base[i].mean) / base[i].mean]) : [] })), { x: [1, total * 3], time: false, unit: '%', digits: 1, label: 'Change of each sensor from its baseline mean', marks: PHASES.map((p, k) => ({ x: k * total + 1, text: p[1] })) });
+  }
+  const again = async () => { data = await rpc('admin_overview', {}, true); tests(); };
+  if ($('#tf')) $('#tf').onsubmit = async e => { e.preventDefault(); try { testOpen = await rpc('admin_test_start', { p_device: $('#td').value, p_name: $('#tn').value, p_interval: Number($('#ti').value), p_samples: Number($('#tc').value), p_distance: num($('#tx').value), p_notes: $('#to').value, p_ref_label: $('#tr').value, p_ref_unit: $('#tu').value }, true); await again(); } catch (x) { $('#tm').textContent = x.message; $('#tm').className = 'note err'; } };
+  if (!t) return;
+  if ($('#tp')) $('#tp').onchange = e => { testOpen = Number(e.target.value); tests(); };
+  app.querySelectorAll('[data-ph]').forEach(b => b.onclick = async () => {
+    const cur = count(t.phase); if (cur < total && !confirm(`${t.phase} has only ${cur} of ${total} samples. Move on anyway?`)) return;
+    try { await rpc('admin_test_phase', { p_session: t.id, p_phase: b.dataset.ph }, true); } catch (x) { alert(x.message); } again(); });
+  if ($('#tend')) $('#tend').onclick = async () => { if (!confirm('End this test? Normal monitoring starts again.')) return; await rpc('admin_test_end', { p_session: t.id }, true); again(); };
+  if ($('#rf')) $('#rf').onsubmit = async e => { e.preventDefault(); await rpc('admin_test_ref', { p_session: t.id, p_phase: $('#rp').value, p_value: Number($('#rv').value) }, true); tests(); };
+  $('#tcsv').onclick = () => download(`test-${t.id}-samples.csv`, csv([['test', 'phase', 'n', 'time', ...t.sensors.map(s => s + ' (ADC)'), 'temp_c', 'humidity'], ...t.rows.map(r => [t.name, r.p, r.n, r.t, ...r.a, r.tc, r.h])]));
+  $('#tstat').onclick = () => download(`test-${t.id}-statistics.csv`, csv([['phase', 'sensor', 'n', 'mean', 'sd', 'cv_percent', 'stability', 'change_from_baseline_percent'], ...statRows(t), [], ['reference phase', 'time', `${t.ref_label || 'reading'} ${t.ref_unit || ''}`.trim()], ...t.refs.map(r => [r.p, r.t, r.v])]));
+  // While a phase records, refresh the count, but not while someone is typing.
+  if (!t.ended_at) setTimeout(() => { if (tab === 'tests' && !document.hidden && !/INPUT|SELECT/.test(document.activeElement?.tagName)) tests(); }, 10000);
+}
+function statRows(t) {
+  return PHASES.flatMap(([p, l]) => (t.stats[p] || []).map((s, i) => { const b = t.stats.baseline?.[i];
+    return [l, t.sensors[i], s.n, Number(s.mean).toFixed(4), s.sd == null ? '' : Number(s.sd).toFixed(4), s.cv == null ? '' : Number(s.cv).toFixed(4), s.stuck ? 'Check the sensor: stuck' : stability(s.cv), p === 'baseline' || !b || !Number(b.mean) ? '' : (100 * (s.mean - b.mean) / b.mean).toFixed(2)]; }));
 }
 // ---------- the sensor's Wi-Fi and firmware, changed from here instead of by cable
 let wifiDev = null, wifiBusy = '';
@@ -230,6 +285,11 @@ function reliability() {
   if (data.devices.length) $('#rg').click();
 }
 function alerts() {
-  $('#view').innerHTML = `<section class="card"><div class="head"><h2>Alert history</h2><span class="sub">Telegram ${data.telegram_configured ? 'connected' : 'not set up: alerts are recorded here only'}</span></div><div class="tscroll"><table><thead><tr><th>Time</th><th>To</th><th>Message</th><th>Status</th></tr></thead><tbody>${data.alerts.map(a => `<tr><td>${fmtDate(a.created_at)} ${fmtTime(a.created_at)}</td><td>${a.audience === 'public' ? 'Students' : 'Admin'}</td><td>${esc(a.message)}</td><td>${esc(a.status)}</td></tr>`).join('') || '<tr><td colspan="4">No alerts yet</td></tr>'}</tbody></table></div></section>`;
+  const on = data.settings.odour_alerts !== false;
+  $('#view').innerHTML = `<section class="card"><div class="head"><h2>Telegram</h2><button class="btn" id="oa">${on ? 'Pause odour alerts' : 'Turn odour alerts on'}</button></div>
+    <div class="kpis"><div class="kpi"><b>${data.telegram_subscribers ?? 0}</b><span>people subscribed</span></div><div class="kpi"><b>${on ? 'On' : 'Paused'}</b><span>odour alerts to everyone</span></div></div>
+    <p class="sub">Each person must open the bot and press Start once. To check a phone, send /test to the bot. Offline and update messages go only to people who sent /admin with the code, and they are never paused.</p></section>
+    <section class="card"><div class="head"><h2>Alert history</h2><span class="sub">Telegram ${data.telegram_configured ? 'connected' : 'not set up: alerts are recorded here only'}</span></div><div class="tscroll"><table><thead><tr><th>Time</th><th>To</th><th>Message</th><th>Status</th></tr></thead><tbody>${data.alerts.map(a => `<tr><td>${fmtDate(a.created_at)} ${fmtTime(a.created_at)}</td><td>${a.audience === 'public' ? 'Students' : 'Admin'}</td><td>${esc(a.message)}</td><td>${esc(a.status)}</td></tr>`).join('') || '<tr><td colspan="4">No alerts yet</td></tr>'}</tbody></table></div></section>`;
+  $('#oa').onclick = async () => { if (on && !confirm('Stop sending odour alerts to everyone?')) return; await rpc('admin_set_odour_alerts', { p_on: !on }, true); data = await rpc('admin_overview', {}, true); alerts(); };
 }
 token() ? boot() : showLogin();
