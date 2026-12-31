@@ -15,7 +15,7 @@ The MQ modules run at 5 V and their output can rise close to 5 V, but ESP32 inpu
 | Upload to the database | Board log: `accepted: 1, rejected: 0`. Reading seen on the live database |
 | Live website | smart-odour.pages.dev answers and shows Lekiu (Satria) online, labelled as a test sensor |
 | Test mode | Lekiu is in test mode, so bench readings do not count as campus air and do not alert the public |
-| Database rules | 36 automated tests pass |
+| Database rules | 37 automated tests pass |
 | Telegram odour alerts | 21 and 22 Dec: accepted by Telegram during real events. `/test` sends one at any time |
 | Load | 31 Dec: 50 simulated users, 95% of requests within 272 ms, none failed |
 | Admin sign-in | smartodour@gmail.com signs in, and NODE-1 is linked to Lekiu |
@@ -39,7 +39,7 @@ The MQ modules run at 5 V and their output can rise close to 5 V, but ESP32 inpu
 | 72-hour availability | Running on the Mac until 3 January 2027, about 10:16 |
 | Telegram device alert | Send the `/admin` code to the bot, then unplug the board and wait for the offline message |
 | Re-learn and Restart buttons | Built and covered by database tests. Not yet pressed against the real board |
-| Real odour readings | The board is at home in Sunway, so nothing has smelled the farm yet. It is also learning that room's air for 24 hours, so it must re-learn at Satria |
+| Real odour readings | The board is on campus Wi-Fi, but no farm smell has been confirmed yet. After it is placed at its final spot, press Re-learn and leave it on for 24 hours |
 | Odour levels (30 and 60) | Starting values only. They need calibrating from real smell reports at UTeM |
 | Phone layout on real phones | Tested in a phone-sized browser view. Open it once on an iPhone and an Android |
 

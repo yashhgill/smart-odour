@@ -75,3 +75,5 @@ Next: power the node, install 2.5.0, fit the MQ-135 on GPIO35 and warm it 24 h, 
 - The LCD calculates its own index with the installed firmware 2.4.5, so it can still show the old score. `tools/out/odour_node_2.4.6.bin` is 2.4.5 with only the new rule (compiled, not installed; contains Wi-Fi details, never commit). The 2.5.0 source also has the new rule.
 - Limit: a gas that affects only one sensor is now missed. The boiled-egg test must show that two sensors respond.
 - Next: install 2.4.6 when approved, controlled test, MQ-135 in place of MQ-7 B, and EV1 results on 3 January.
+- Handover folder for Azira: `/Volumes/Ugreen/Smart Odour PSM2 - LATEST (31 Dec 2026)` and a zip beside it (the drive is APFS, so Windows needs the zip sent another way). Holds the report, editable slides, a 6-slide "what is left" deck, workbook, test data, guides, STL files and a code zip without secrets.
+- Still open: 17,280 sample readings and 15 sample events (SAMPLE- devices, 9 to 14 Nov) are in the live database. Run `select private.clear_sample();` when Yashh agrees. Box still on 2.4.5.
