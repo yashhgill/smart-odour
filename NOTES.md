@@ -61,3 +61,8 @@ Asked: check the Telegram bot, follow Panduan_Ujian_SOMP_Azira.pdf with the test
 - **Running:** `tools/probe.py` on the Mac since 31 Dec 10:16 MYT, 72 h, ends 3 Jan 2027 about 10:16. Output `tools/out/availability.csv`. The Mac must stay awake and online; sleep leaves gaps.
 
 Next: power the node, install 2.5.0, fit the MQ-135 on GPIO35 and warm it 24 h, recovery test x5, boiled-egg test x3, 30 smell reports, user test, prices and print time, then fill the yellow notes. Never fill in results that were not measured. Clear the sample rows (`select private.clear_sample();`) before the field evaluation.
+
+### Bot differences between phones, false STRONG alerts (2026-12-31, later)
+- The node came back on at 10:35 on 31 Dec (firmware 2.4.5). Azira's phone subscribed at 10:52, so it missed the 10:36 alerts; the older messages in that chat are from the PSM 1 bot.
+- Every STRONG alert in December came within two minutes of power-on: cold MQ sensors read high. `supabase/07_bot_alerts.sql` (live in the database, 36 tests pass) reports "warming up" until 5 readings are below Noticeable or 24 h have passed, sends only Strong when both levels start together, and shows the last 24 h of alerts on /start and /status.
+- The website still shows the raw level while warming. MQ-7 B reads about 9x its baseline, so if Lekiu is still high after 24 h in clean air, use Re-learn on the admin page (no levels for 24 h).

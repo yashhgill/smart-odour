@@ -386,3 +386,41 @@ test('odour alerts can be paused while device alerts still go out', async () => 
   assert.deepEqual((await q1(`select body->>'text' t from net.sent`)).map(x => x.t), ['adm', 'pub', 'adm']);
   await db.exec('delete from telegram_subscribers');
 });
+
+const botSetup = async (...chats) => { await reset(); await db.exec(`delete from telegram_subscribers; insert into private.config values ('telegram_token','T'), ('telegram_webhook_secret','hook')`); for (const c of chats) await bot('/start', c); await db.exec('delete from net.sent'); };
+const texts = async () => (await q1(`select body->>'text' t from net.sent`)).map(x => x.t);
+
+test('a sensor that was just switched on reports warming up, not an odour, and alerts work once it settles', async () => {
+  await botSetup(61);
+  await send([row(3000, 5)]);                                            // last reading before it was switched off, two days ago
+  await send([row(14, 100), row(13, 98), row(12, 95)]);
+  let t = await texts();
+  assert.equal(t.length, 1); assert.match(t[0], /warming up.*not an odour alert/);
+  assert.match((await bot('/status', 61)).text, /Lestari: sensor warming up since/);
+  await send(Array.from({ length: 11 }, (_, k) => row(11 - k, 10)));
+  t = await texts();
+  assert.equal(t.length, 2); assert.match(t[1], /has settled/);
+  assert.equal((await q1(`select private.warming_since('NODE-1', now()) w`))[0].w, null);
+  await db.exec(`update alerts set created_at = created_at - interval '40 minutes'`);
+  await send([row(-1, 70), row(-2, 71)]);
+  assert.match((await texts()).at(-1), /^STRONG/);
+  await db.exec('delete from telegram_subscribers');
+});
+
+test('a network failure without a power cut does not count as warming up', async () => {
+  await botSetup(62);
+  await send(Array.from({ length: 60 }, (_, k) => row(63 - k, 5)));      // queued rows sent late, no gap in time
+  await send([row(3, 70), row(2, 71), row(1, 72)]);
+  assert.deepEqual((await texts()).map(x => x.slice(0, 6)), ['STRONG']); // Noticeable at the same moment is not sent as well
+  await db.exec('delete from telegram_subscribers');
+});
+
+test('a phone that subscribes late sees the alerts others already got', async () => {
+  await botSetup(63);
+  assert.doesNotMatch((await bot('/start', 64)).text, /last 24 hours/);
+  await send([row(3, 70), row(2, 71), row(1, 72)]);
+  const late = (await bot('/start', 65)).text, early = (await bot('/status', 63)).text;
+  assert.match(late, /last 24 hours:\n.*STRONG odour at Kolej Kediaman Lestari/);
+  assert.equal(late.split('last 24 hours:')[1], early.split('last 24 hours:')[1]);
+  await db.exec('delete from telegram_subscribers');
+});

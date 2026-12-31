@@ -10,16 +10,16 @@ The MQ modules run at 5 V and their output can rise close to 5 V, but ESP32 inpu
 
 | Part | How it was checked |
 |---|---|
-| ESP32 firmware 2.4.5 | On the board, which has been off since 22 Dec 10:30. Reads 4 gas sensors, temperature and humidity |
+| ESP32 firmware 2.4.5 | On the board, back online 31 Dec 10:35. Reads 4 gas sensors, temperature and humidity |
 | Room Wi-Fi | Board reports connected |
 | Upload to the database | Board log: `accepted: 1, rejected: 0`. Reading seen on the live database |
 | Live website | smart-odour.pages.dev answers and shows Lekiu (Satria) online, labelled as a test sensor |
 | Test mode | Lekiu is in test mode, so bench readings do not count as campus air and do not alert the public |
-| Database rules | 33 automated tests pass |
+| Database rules | 36 automated tests pass |
 | Telegram odour alerts | 21 and 22 Dec: accepted by Telegram during real events. `/test` sends one at any time |
 | Load | 31 Dec: 50 simulated users, 95% of requests within 272 ms, none failed |
 | Admin sign-in | smartodour@gmail.com signs in, and NODE-1 is linked to Lekiu |
-| Telegram bot sign-up | Checked again 31 Dec: webhook connected, no error. Only one phone has pressed Start |
+| Telegram bot sign-up | Checked again 31 Dec: webhook connected, no error. Two phones have pressed Start |
 | Bot security | The webhook refuses a request with the wrong secret (403) |
 | Map pins | Moved to OpenStreetMap positions and checked on satellite |
 | Update over Wi-Fi (OTA) | 14 Nov: firmware 2.3.1 replaced by 2.3.2 over Wi-Fi in 20 s; the database shows fw=2.3.2. See docs/OTA.md |
